@@ -5,7 +5,7 @@ go 1.27.3
 require (
 	github.com/gofrs/flock v0.13.2
 	github.com/google/go-github/v68 v68.0.0
-	github.com/modelcontextprotocol/go-sdk v1.8.0
+	github.com/modelcontextprotocol/go-sdk v1.9.0
 	github.com/spf13/cobra v1.10.2
 	golang.org/x/tools v0.53.0
 	gopkg.in/yaml.v3 v3.0.1

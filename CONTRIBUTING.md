@@ -33,6 +33,7 @@ make build          # produce ./companion
 make test           # go test ./...
 make vet            # go vet ./...
 make fmt            # gofmt
+make verify         # gofmt check, go vet, go test, go build
 ```
 
 The full test suite uses local bare Git repositories and a fake GitHub API
@@ -91,7 +92,7 @@ A good pull request:
 1. explains the problem and the chosen approach;
 2. includes tests and documentation;
 3. keeps unrelated refactors out of the same change;
-4. passes `make fmt test vet`;
+4. passes `make verify` (gofmt check, vet, tests, and build);
 5. notes any compatibility or security impact;
 6. is small enough to review in one sitting when possible.
 

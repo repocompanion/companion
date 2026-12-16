@@ -8,7 +8,7 @@ ifeq ($(strip $(GOBIN)),)
 GOBIN := $(shell go env GOPATH)/bin
 endif
 
-.PHONY: build test vet fmt install clean
+.PHONY: build test vet fmt verify install clean
 
 build:
 	go build -trimpath -ldflags "$(LDFLAGS)" -o $(BINARY) ./cmd/companion
@@ -25,6 +25,18 @@ vet:
 
 fmt:
 	gofmt -w cmd internal
+
+# Check what CI checks: formatting, static analysis, tests, and a build.
+verify:
+	@files="$$(gofmt -l cmd internal)"; \
+	if [ -n "$$files" ]; then \
+		echo "unformatted files:"; \
+		echo "$$files"; \
+		exit 1; \
+	fi
+	go vet ./...
+	go test ./...
+	go build ./...
 
 clean:
 	rm -f $(BINARY)

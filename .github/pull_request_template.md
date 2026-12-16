@@ -6,9 +6,7 @@
 
 <!-- Commands run and what they cover. Include new/updated tests. -->
 
-- [ ] `make fmt`
-- [ ] `make vet`
-- [ ] `go test ./...`
+- [ ] `make verify`
 - [ ] Manual check (describe):
 
 ## Compatibility

@@ -223,7 +223,8 @@ func (s *Store) Report(since time.Time) (report Report, err error) {
 	if !info.Mode().IsRegular() {
 		return report, fmt.Errorf("usage: non-regular data file")
 	}
-	if info.Size() == 0 && info.Mode().Perm() == 0o600 {
+	// Windows reports writable files as 0666 and has no private 0600 mode to tighten.
+	if info.Size() == 0 && (runtime.GOOS == "windows" || info.Mode().Perm() == 0o600) {
 		return report, nil
 	}
 	unlock, err := s.lock()

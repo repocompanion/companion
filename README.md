@@ -102,6 +102,11 @@ sudo apt install universal-ctags
 winget install UniversalCtags.Ctags
 ```
 
+### Verification
+
+Before opening a pull request, contributors should run `make verify`. It checks
+formatting with `gofmt`, runs `go vet`, runs the tests, and builds the module.
+
 ## Quick start with GitHub
 
 ### 1. Create the docs store

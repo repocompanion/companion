@@ -89,6 +89,9 @@ make build        # ./companion
 make test
 ```
 
+Run `make verify` to check formatting, run `go vet`, run the tests, and build
+the module—the same checks CI runs.
+
 Optional tooling: **Universal Ctags** adds non-Go symbol indexing. Go code works
 without it. The first line of `ctags --version` must say `Universal Ctags`; the
 BSD `ctags` bundled with macOS is not used.

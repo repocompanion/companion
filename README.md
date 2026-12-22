@@ -87,6 +87,7 @@ git clone https://github.com/repocompanion/companion.git
 cd companion
 make build        # ./companion
 make test
+make verify       # gofmt check, go vet, go test, and build (same checks as CI)
 ```
 
 Optional tooling: **Universal Ctags** adds non-Go symbol indexing. Go code works

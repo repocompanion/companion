@@ -346,9 +346,10 @@ indicator, never prompts, arguments, responses, or repository paths. Reporting
 does not need an initialized store, Git, GitHub authentication, or network access.
 Recording is best effort, not an audit log: interrupted calls and recording
 failures can leave gaps, recent writes can be lost on a system crash, and the
-history grows with use. Recording failures warn on stderr without changing tool
-results. To remove history, stop the MCP clients and delete only `usage.jsonl`;
-do not remove the whole state directory or an active lock file.
+history grows with use. Recording failures warn once per server process on
+stderr without changing tool results. To remove history, stop the MCP clients
+and delete only `usage.jsonl`; do not remove the whole state directory or an
+active lock file.
 
 ## MCP tools
 

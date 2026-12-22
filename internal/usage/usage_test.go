@@ -214,7 +214,7 @@ func TestLockTimeout(t *testing.T) {
 	before := countFDs()
 	start := time.Now()
 	for i := 0; i < 3; i++ {
-		if err := s.Append(Event{Time: time.Now(), Tool: "read"}); err == nil || time.Since(start) > 6*time.Second {
+		if err := s.Append(Event{Time: time.Now(), Tool: "read"}); err == nil || !strings.Contains(err.Error(), "timed out waiting for lock") || time.Since(start) > 6*time.Second {
 			t.Fatalf("expected bounded lock failure: %v, elapsed %v", err, time.Since(start))
 		}
 	}
@@ -291,6 +291,23 @@ func TestPermissionsAndSymlinks(t *testing.T) {
 				t.Fatalf("changed target: %q %v", b, err)
 			}
 		})
+	}
+}
+
+func TestAppendTightensExistingHome(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix permissions")
+	}
+	home := t.TempDir()
+	if err := os.Chmod(home, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := NewStore(home).Append(Event{Time: time.Now(), Client: "a", Tool: "read"}); err != nil {
+		t.Fatal(err)
+	}
+	info, err := os.Stat(home)
+	if err != nil || info.Mode().Perm() != 0o700 {
+		t.Fatalf("home mode: %v, %v", info.Mode().Perm(), err)
 	}
 }
 

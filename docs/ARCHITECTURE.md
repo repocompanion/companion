@@ -112,7 +112,7 @@ PR status, review comments, or a PR-specific read.
 ├── locks/                     # per-area locks
 ├── state.json                 # rebuildable changeset cache
 ├── usage.jsonl                # local-only MCP usage history, not a cache
-└── usage.jsonl.lock            # usage journal cross-process lock
+└── usage.jsonl.lock           # usage journal cross-process lock
 ```
 
 User configuration lives at `~/.config/companion/config.yaml` on Unix-like

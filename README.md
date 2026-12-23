@@ -291,6 +291,8 @@ paths, and safety boundaries.
 
 ## Documentation
 
+- [Workflow setup](docs/SETUP.md) — set up Companion for a developer working
+  with coding agents, or as the docs layer in an AI factory.
 - [Store setup](docs/STORE.md) — repository layout, branch protection,
   CODEOWNERS, registry, and docs CI.
 - [Architecture](docs/ARCHITECTURE.md) — packages, data flow, storage layout.

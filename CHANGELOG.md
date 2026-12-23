@@ -7,20 +7,41 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
+### Security
+
+- Reject NUL bytes and case variants of the top-level `.git` path segment in
+  store path resolution, reject malformed hosted-remote hosts, and redact
+  schemeless or malformed credentials from remote diagnostics.
+- Tighten a pre-existing `COMPANION_HOME` directory to `0700` when recording MCP
+  usage history.
+
 ### Added
 
-- The shipped `repo-companion` agent skill now bootstraps setup through
-  `references/install.md`: it detects the platform, installs and verifies the
-  CLI, connects MCP or the exports, and asks for the docs-store remote and
-  permission before running `companion init`. It asks before system-wide
-  installs or `sudo`.
+- Ship the `repo-companion` Agent Skill with guidance for reading, writing
+  changesets, the document model, and CLI fallback when MCP is unavailable. The
+  skill bootstraps setup through `references/install.md`: it detects the
+  platform, installs and verifies the CLI (Homebrew, checksum-verified release
+  binary, `go install`, or a local build), connects MCP or the exports, and asks
+  for the docs-store remote and permission before running `companion init`. It
+  asks before system-wide installs or `sudo`.
+- `companion context` and `companion guidance` accept `--store <dir>` to read a
+  checked-out docs store read-only without a local mirror, ignoring user config
+  and environment overrides and resolving project and team from flags,
+  `.companion.yaml`, or the current repository.
 - Local MCP usage history and `companion usage [--since 7d]` to report tool
   executions, errors, and last-used times by client application and tool.
+- A `make verify` target that checks formatting with `gofmt`, runs `go vet` and
+  `go test ./...`, and builds the module.
+- Deterministic retrieval evaluation harness with a fixture docs store and
+  golden natural-language task queries, reporting recall@5 and MRR.
 - MCP protocol contract tests covering legacy version negotiation, roots
   advertisement and timeout fallback, tool schemas and annotations, resources,
   prompts, pagination cursors, and invalid-parameter error shapes.
-- Deterministic retrieval evaluation harness with a fixture docs store and
-  golden natural-language task queries, reporting recall@5 and MRR.
+- Native Go fuzz targets with seed corpora for frontmatter parsing, store path
+  resolution and symlink containment, remote parsing and redaction, pagination
+  cursors, API URL validation, and slug generation.
 
 ### Changed
 
@@ -41,9 +62,16 @@ All notable changes to this project are documented here. The format follows
   `2025-06-18`, and `2025-11-25` instead of only `2025-11-25`. Clients that
   only speak `2026-07-28` continue to fall back to the `2025-11-25` initialize
   handshake so roots remain available.
+- GitHub Actions CI now runs only on `v*` tag pushes and manual dispatch; CodeQL
+  and Scorecard keep their weekly schedules and manual dispatch.
+- Update Go dependencies (`modelcontextprotocol/go-sdk`, `golang.org/x/tools`,
+  and `gofrs/flock`) and GitHub Actions, with workflow actions pinned to commit
+  SHAs. Document Homebrew installation and `make verify` in the README.
 
 ### Fixed
 
+- `companion usage` reports a clear lock-timeout error when the usage journal is
+  busy instead of a bare context deadline.
 - Apply the intended 30-second timeout and a 16 MiB response limit to GitHub
   REST and GraphQL requests.
 - Return JSON-RPC `invalid params` (`-32602`) from `resources/read` for missing,

@@ -60,7 +60,7 @@ install Homebrew itself as part of this flow; use a prebuilt binary instead.
 Releases publish `companion_<version>_<os>_<arch>.tar.gz` for macOS and Linux,
 `companion_<version>_<os>_<arch>.zip` for Windows, and `checksums.txt` (SHA-256)
 at `https://github.com/repocompanion/companion/releases`. `<version>` is the
-release version without the leading `v` (for example `0.2.0`); `<arch>` is
+release version without the leading `v` (for example `0.3.0`); `<arch>` is
 `amd64` or `arm64`.
 
 Find the latest release tag, or use the version the user asked for:
@@ -76,7 +76,7 @@ the leading `v`.
 macOS and Linux:
 
 ```sh
-VERSION="0.2.0"        # release version without the leading v
+VERSION="0.3.0"        # release version without the leading v
 OS="darwin"            # darwin or linux
 ARCH="arm64"           # amd64 or arm64
 BASE="https://github.com/repocompanion/companion/releases/download/v${VERSION}"
@@ -111,7 +111,7 @@ their consent.
 Windows PowerShell:
 
 ```powershell
-$version = "0.2.0"     # release version without the leading v
+$version = "0.3.0"     # release version without the leading v
 $arch = "amd64"        # amd64 or arm64
 $base = "https://github.com/repocompanion/companion/releases/download/v$version"
 $archive = "companion_${version}_windows_${arch}.zip"

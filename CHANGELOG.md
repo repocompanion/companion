@@ -11,16 +11,26 @@ All notable changes to this project are documented here. The format follows
 
 - Local MCP usage history and `companion usage [--since 7d]` to report tool
   executions, errors, and last-used times by client application and tool.
+- MCP protocol contract tests covering legacy version negotiation, roots
+  advertisement and timeout fallback, tool schemas and annotations, resources,
+  prompts, pagination cursors, and invalid-parameter error shapes.
 
 ### Changed
 
 - Git commands now have a default two-minute deadline and capped output
   buffers; Ctrl-C cancels active Git and GitHub work and exits with status 130.
+- The MCP server now negotiates protocol versions `2024-11-05`, `2025-03-26`,
+  `2025-06-18`, and `2025-11-25` instead of only `2025-11-25`. Clients that
+  only speak `2026-07-28` continue to fall back to the `2025-11-25` initialize
+  handshake so roots remain available.
 
 ### Fixed
 
 - Apply the intended 30-second timeout and a 16 MiB response limit to GitHub
   REST and GraphQL requests.
+- Return JSON-RPC `invalid params` (`-32602`) from `resources/read` for missing,
+  deleted, or invalid document and template resources instead of internal
+  errors (`-32603`).
 
 ## [0.2.0] - 2026-10-25
 

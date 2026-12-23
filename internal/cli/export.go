@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/repocompanion/companion/internal/export"
@@ -38,7 +37,7 @@ func (a *App) exportBundle() (*runtime.Session, *export.Bundle, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	b, err := export.Build(context.Background(), s)
+	b, err := export.Build(a.ctx(), s)
 	if err != nil {
 		return nil, nil, err
 	}

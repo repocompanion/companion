@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"strconv"
 	"strings"
@@ -68,7 +67,7 @@ func (a *App) changeStartCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Start(context.Background(), strings.Join(args, " "), area)
+			c, err := s.Manager.Start(a.ctx(), strings.Join(args, " "), area)
 			if err != nil {
 				return err
 			}
@@ -102,7 +101,7 @@ func (a *App) changeListCmd() *cobra.Command {
 			}
 			stFile, _ := s.State.Load()
 			for i := range list {
-				if c, err := s.Manager.Reconcile(context.Background(), list[i]); err == nil {
+				if c, err := s.Manager.Reconcile(a.ctx(), list[i]); err == nil {
 					list[i] = c
 				}
 			}
@@ -163,7 +162,7 @@ func (a *App) changeJoinCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Join(context.Background(), n)
+			c, err := s.Manager.Join(a.ctx(), n)
 			if err != nil {
 				return err
 			}
@@ -187,7 +186,7 @@ func (a *App) changeSyncCmd() *cobra.Command {
 				return err
 			}
 			id := firstArg(args)
-			res, err := s.Manager.Sync(context.Background(), id, "cli")
+			res, err := s.Manager.Sync(a.ctx(), id, "cli")
 			if err != nil {
 				if pendingNote(err) {
 					if werr := a.writeResult(res); werr != nil {
@@ -218,7 +217,7 @@ func (a *App) changeSubmitCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			res, err := s.Manager.SubmitWithOptions(context.Background(), firstArg(args), summary, "cli", changeset.SubmitOptions{SkipLint: skipLint, SkipCodeRefs: skipCodeRefs})
+			res, err := s.Manager.SubmitWithOptions(a.ctx(), firstArg(args), summary, "cli", changeset.SubmitOptions{SkipLint: skipLint, SkipCodeRefs: skipCodeRefs})
 			if err != nil {
 				if pendingNote(err) {
 					if werr := a.writeResult(res); werr != nil {
@@ -252,7 +251,7 @@ func (a *App) changeReopenCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Reopen(context.Background(), firstArg(args))
+			c, err := s.Manager.Reopen(a.ctx(), firstArg(args))
 			if err != nil {
 				return err
 			}
@@ -275,7 +274,7 @@ func (a *App) changeRebaseCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Rebase(context.Background(), firstArg(args))
+			c, err := s.Manager.Rebase(a.ctx(), firstArg(args))
 			if err != nil {
 				return err
 			}
@@ -300,7 +299,7 @@ func (a *App) changeCleanupCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Cleanup(context.Background(), firstArg(args), archive, force)
+			c, err := s.Manager.Cleanup(a.ctx(), firstArg(args), archive, force)
 			if err != nil {
 				return err
 			}
@@ -327,7 +326,7 @@ func (a *App) changeAbandonCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Abandon(context.Background(), firstArg(args), archive, force)
+			c, err := s.Manager.Abandon(a.ctx(), firstArg(args), archive, force)
 			if err != nil {
 				return err
 			}
@@ -355,7 +354,7 @@ func (a *App) changeAdoptCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			c, err := s.Manager.Adopt(context.Background(), "cli")
+			c, err := s.Manager.Adopt(a.ctx(), "cli")
 			if err != nil {
 				return err
 			}

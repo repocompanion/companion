@@ -30,11 +30,22 @@ type App struct {
 	Languages []string
 	JSON      bool
 
-	rt *runtime.Runtime
+	rt     *runtime.Runtime
+	cmdCtx context.Context
+}
+
+func (a *App) ctx() context.Context {
+	if a.cmdCtx != nil {
+		return a.cmdCtx
+	}
+	return context.Background()
 }
 
 func NewRootCommand() *cobra.Command {
-	a := &App{}
+	return newRootCommand(&App{cmdCtx: context.Background()})
+}
+
+func newRootCommand(a *App) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "companion",
 		Version:       version.String(),
@@ -43,6 +54,11 @@ func NewRootCommand() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		PersistentPreRunE: func(cmd *cobra.Command, args []string) error {
+			if ctx := cmd.Context(); ctx != nil {
+				a.cmdCtx = ctx
+			} else {
+				a.cmdCtx = a.ctx()
+			}
 			if a.Home != "" {
 				_ = os.Setenv("COMPANION_HOME", a.Home)
 			}
@@ -117,7 +133,7 @@ func (a *App) session() (*runtime.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	return rt.Session(context.Background(), a.Project, a.Team, a.Domain, a.Languages)
+	return rt.Session(a.ctx(), a.Project, a.Team, a.Domain, a.Languages)
 }
 
 func (a *App) requireStore() error {
@@ -186,7 +202,7 @@ func (a *App) initCmd() *cobra.Command {
 				return fmt.Errorf("set the real store remote: companion init --remote git@github.com:<org>/docs-store.git")
 			}
 			rt.Store.Remote = remote
-			ctx := context.Background()
+			ctx := a.ctx()
 			err = rt.Store.Init(ctx)
 			if errors.Is(err, store.ErrEmptyStore) {
 				fmt.Println("store is empty; creating the initial main commit...")
@@ -218,7 +234,7 @@ func (a *App) initCmd() *cobra.Command {
 			fmt.Printf("store:  %s\n", rt.Store.Bare)
 			fmt.Printf("mirror: %s\n", rt.Store.Mirror)
 			fmt.Printf("config: %s\n", rt.UserPath)
-			checkInitAuth(rt, remote)
+			checkInitAuth(ctx, rt, remote)
 			fmt.Println()
 			fmt.Println("Add this to each code repo's CLAUDE.md / AGENTS.md / .cursor/rules:")
 			fmt.Println()
@@ -230,8 +246,7 @@ func (a *App) initCmd() *cobra.Command {
 	return cmd
 }
 
-func checkInitAuth(rt *runtime.Runtime, remote string) {
-	ctx := context.Background()
+func checkInitAuth(ctx context.Context, rt *runtime.Runtime, remote string) {
 	if out, err := gitx.Run(ctx, "", "ls-remote", "--heads", remote, "main"); err != nil {
 		fmt.Fprintf(os.Stderr, "warning: SSH check failed for %s: %v\n", gitx.RedactRemote(remote), err)
 	} else if strings.TrimSpace(out) == "" {
@@ -269,7 +284,7 @@ func (a *App) pullCmd() *cobra.Command {
 				return err
 			}
 			rt, _ := a.runtime()
-			rev, t, err := rt.Store.Pull(context.Background())
+			rev, t, err := rt.Store.Pull(a.ctx())
 			if err != nil {
 				return err
 			}
@@ -279,7 +294,7 @@ func (a *App) pullCmd() *cobra.Command {
 					if !c.IsOpen() {
 						continue
 					}
-					if _, err := gitx.Run(context.Background(), c.Path, "merge-base", "--is-ancestor", "origin/main", "HEAD"); err != nil {
+					if _, err := gitx.Run(a.ctx(), c.Path, "merge-base", "--is-ancestor", "origin/main", "HEAD"); err != nil {
 						behind = append(behind, c.ID)
 					}
 				}
@@ -308,7 +323,7 @@ func (a *App) statusCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			reconciliation, reconcileErr := s.Manager.ReconcileState(context.Background())
+			reconciliation, reconcileErr := s.Manager.ReconcileState(a.ctx())
 			if reconcileErr != nil {
 				fmt.Fprintf(os.Stderr, "warning: reconcile state: %v\n", reconcileErr)
 			}
@@ -316,7 +331,7 @@ func (a *App) statusCmd() *cobra.Command {
 				fmt.Fprintf(os.Stderr, "warning: %s\n", warning)
 			}
 			rt, _ := a.runtime()
-			rev, ct, _ := rt.Store.MirrorRev(context.Background())
+			rev, ct, _ := rt.Store.MirrorRev(a.ctx())
 			type row struct {
 				ID      string   `json:"id"`
 				Title   string   `json:"title"`
@@ -338,14 +353,14 @@ func (a *App) statusCmd() *cobra.Command {
 			stFile, _ := s.State.Load()
 			var rows []row
 			for _, c := range changes {
-				if c2, err := s.Manager.Reconcile(context.Background(), c); err == nil {
+				if c2, err := s.Manager.Reconcile(a.ctx(), c); err == nil {
 					c = c2
 				}
-				dirty, _ := s.Manager.Dirty(context.Background(), c)
+				dirty, _ := s.Manager.Dirty(a.ctx(), c)
 				active := stFile != nil && stFile.Active[c.Area] == c.ID
 				behind := false
 				if c.IsOpen() {
-					if _, err := gitx.Run(context.Background(), c.Path, "merge-base", "--is-ancestor", "origin/main", "HEAD"); err != nil {
+					if _, err := gitx.Run(a.ctx(), c.Path, "merge-base", "--is-ancestor", "origin/main", "HEAD"); err != nil {
 						behind = true
 					}
 				}

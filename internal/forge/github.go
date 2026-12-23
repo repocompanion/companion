@@ -3,9 +3,7 @@
 package forge
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -60,6 +58,7 @@ type Client struct {
 	Token   string
 	BaseURL string
 	gh      *github.Client
+	apiHTTP *http.Client
 	enabled bool
 
 	statusMu    sync.Mutex
@@ -107,7 +106,10 @@ func NewFromRemote(remote string, cfg config.ForgeConfig) (*Client, error) {
 		base += "/"
 	}
 	c.BaseURL = base
-	gh := github.NewClient(nil)
+	gh := github.NewClient(&http.Client{
+		Timeout:   apiTimeout,
+		Transport: newLimitedTransport(http.DefaultTransport, maxAPIResponseBytes),
+	})
 	if c.enabled {
 		gh = gh.WithAuthToken(token)
 	}
@@ -119,10 +121,8 @@ func NewFromRemote(remote string, cfg config.ForgeConfig) (*Client, error) {
 			c.BaseURL = gh.BaseURL.String()
 		}
 	}
-	if hc := gh.Client(); hc != nil {
-		hc.Timeout = 30 * time.Second
-	}
 	c.gh = gh
+	c.apiHTTP = newAPIClient()
 	return c, nil
 }
 
@@ -346,39 +346,8 @@ func (c *Client) SetDraft(ctx context.Context, number int, draft bool) error {
 		mutation = "convertPullRequestToDraft"
 	}
 	query := fmt.Sprintf(`mutation($id: ID!) { %s(input: {pullRequestId: $id}) { pullRequest { isDraft } } }`, mutation)
-	payload := map[string]any{"query": query, "variables": map[string]any{"id": pr.NodeID}}
-	b, _ := json.Marshal(payload)
-	apiURL, err := c.graphqlURL()
-	if err != nil {
+	if err := c.graphql(ctx, query, map[string]any{"id": pr.NodeID}, nil); err != nil {
 		return err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(b))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/vnd.github+json")
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	var result struct {
-		Data   map[string]any `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return err
-	}
-	if len(result.Errors) > 0 {
-		return fmt.Errorf("GitHub GraphQL: %s", result.Errors[0].Message)
-	}
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("GitHub GraphQL returned HTTP %d", resp.StatusCode)
 	}
 	c.invalidateStatus(number)
 	return nil

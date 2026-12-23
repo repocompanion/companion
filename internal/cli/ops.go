@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -58,7 +57,7 @@ func (a *App) lintCmd() *cobra.Command {
 					return fmt.Errorf("project is unresolved; use --all or pass --project")
 				}
 			}
-			res, err := lint.RunDirWithCodeRefs(context.Background(), target, dir, sess.Context.RepoRoot, sess.Context.Project)
+			res, err := lint.RunDirWithCodeRefs(a.ctx(), target, dir, sess.Context.RepoRoot, sess.Context.Project)
 			if err != nil {
 				return err
 			}
@@ -104,7 +103,7 @@ func (a *App) configGetCmd() *cobra.Command {
 			case "user":
 				value, err = config.GetUserKey(rt.Cfg, args[0])
 			case "repo":
-				root := gitx.Detect(context.Background(), a.Cwd).Root
+				root := gitx.Detect(a.ctx(), a.Cwd).Root
 				if root == "" {
 					return fmt.Errorf("not inside a git repository")
 				}
@@ -148,7 +147,7 @@ func (a *App) configSetCmd() *cobra.Command {
 				}
 				return config.SaveUser(rt.Cfg)
 			case "repo":
-				root := gitx.Detect(context.Background(), a.Cwd).Root
+				root := gitx.Detect(a.ctx(), a.Cwd).Root
 				if root == "" {
 					return fmt.Errorf("not inside a git repository")
 				}
@@ -178,7 +177,7 @@ func (a *App) configInitRepoCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			s, err := rt.Session(context.Background(), a.Project, a.Team, a.Domain, a.Languages)
+			s, err := rt.Session(a.ctx(), a.Project, a.Team, a.Domain, a.Languages)
 			if err != nil {
 				return err
 			}
@@ -229,7 +228,7 @@ func (a *App) registryAddRepoCmd() *cobra.Command {
 				return err
 			}
 			area := ".companion"
-			c, err := s.Manager.Ensure(context.Background(), area)
+			c, err := s.Manager.Ensure(a.ctx(), area)
 			if err != nil {
 				return err
 			}
@@ -251,19 +250,19 @@ func (a *App) registryAddRepoCmd() *cobra.Command {
 			}
 			base := ""
 			if _, err := os.Stat(filepath.Join(c.Path, filepath.FromSlash(rel))); err == nil {
-				base, err = s.Manager.HashFile(context.Background(), c, rel)
+				base, err = s.Manager.HashFile(a.ctx(), c, rel)
 				if err != nil {
 					return err
 				}
 			}
-			if _, _, err := s.Manager.WriteFile(context.Background(), area, rel, string(b), base, "cli"); err != nil {
+			if _, _, err := s.Manager.WriteFile(a.ctx(), area, rel, string(b), base, "cli"); err != nil {
 				return err
 			}
 			var res changeset.Result
 			if submit {
-				res, err = s.Manager.Submit(context.Background(), c.ID, "registry: add "+args[0], "cli")
+				res, err = s.Manager.Submit(a.ctx(), c.ID, "registry: add "+args[0], "cli")
 			} else {
-				res, err = s.Manager.Sync(context.Background(), c.ID, "cli")
+				res, err = s.Manager.Sync(a.ctx(), c.ID, "cli")
 			}
 			if err != nil {
 				if pendingNote(err) {
@@ -300,7 +299,7 @@ func (a *App) doctorCmd() *cobra.Command {
 			var checks []check
 			add := func(name string, ok bool, msg string) { checks = append(checks, check{name, ok, msg}) }
 
-			gitVersion, err := gitx.Run(context.Background(), "", "version")
+			gitVersion, err := gitx.Run(a.ctx(), "", "version")
 			okGit := false
 			major, minor := 0, 0
 			if re := regexp.MustCompile(`git version (\d+)\.(\d+)`); re.MatchString(gitVersion) {
@@ -322,11 +321,11 @@ func (a *App) doctorCmd() *cobra.Command {
 			}
 
 			if rt.Store.Exists() {
-				rev, t, err := rt.Store.MirrorRev(context.Background())
+				rev, t, err := rt.Store.MirrorRev(a.ctx())
 				add("main mirror", err == nil, fmt.Sprintf("%s %s", shortSHA(rev), humanAge(time.Since(t))))
-				dirty, _ := gitx.Run(context.Background(), rt.Store.Mirror, "status", "--porcelain")
+				dirty, _ := gitx.Run(a.ctx(), rt.Store.Mirror, "status", "--porcelain")
 				add("mirror clean", strings.TrimSpace(dirty) == "", "if dirty: companion change adopt")
-				worktrees, _ := gitx.Run(context.Background(), "", "--git-dir", rt.Store.Bare, "worktree", "list", "--porcelain")
+				worktrees, _ := gitx.Run(a.ctx(), "", "--git-dir", rt.Store.Bare, "worktree", "list", "--porcelain")
 				add("worktrees", worktrees != "", fmt.Sprintf("%d entries", strings.Count(worktrees, "worktree ")))
 				st, err := state.NewStore(rt.Store.StatePath).Load()
 				n := 0
@@ -339,7 +338,7 @@ func (a *App) doctorCmd() *cobra.Command {
 					if serr != nil {
 						add("state repair", false, serr.Error())
 					} else {
-						rec, rerr := s.Manager.ReconcileState(context.Background())
+						rec, rerr := s.Manager.ReconcileState(a.ctx())
 						msg := fmt.Sprintf("added %d, updated %d, removed %d", rec.Added, rec.Updated, rec.Removed)
 						if len(rec.Warnings) > 0 {
 							msg += fmt.Sprintf(", %d warnings", len(rec.Warnings))
@@ -352,7 +351,7 @@ func (a *App) doctorCmd() *cobra.Command {
 				}
 			}
 			if online {
-				out, err := gitx.Run(context.Background(), "", "ls-remote", "--heads", rt.Store.Remote, "main")
+				out, err := gitx.Run(a.ctx(), "", "ls-remote", "--heads", rt.Store.Remote, "main")
 				add("SSH reachability", err == nil, strings.TrimSpace(out))
 			}
 			if a.JSON {
@@ -395,7 +394,7 @@ func (a *App) mcpCmd() *cobra.Command {
 		Use:   "mcp",
 		Short: "Run the MCP server on stdio",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			return mcpserver.Run(context.Background(), mcpserver.Options{
+			return mcpserver.Run(a.ctx(), mcpserver.Options{
 				Cwd: a.Cwd, Project: a.Project, Team: a.Team, Domain: a.Domain, Languages: a.Languages,
 			})
 		},

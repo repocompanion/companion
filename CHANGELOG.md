@@ -12,6 +12,16 @@ All notable changes to this project are documented here. The format follows
 - Local MCP usage history and `companion usage [--since 7d]` to report tool
   executions, errors, and last-used times by client application and tool.
 
+### Changed
+
+- Git commands now have a default two-minute deadline and capped output
+  buffers; Ctrl-C cancels active Git and GitHub work and exits with status 130.
+
+### Fixed
+
+- Apply the intended 30-second timeout and a 16 MiB response limit to GitHub
+  REST and GraphQL requests.
+
 ## [0.2.0] - 2026-10-25
 
 ### Security

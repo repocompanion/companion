@@ -135,8 +135,9 @@ companion doctor --strict
 ```
 
 `companion context` shows the resolved project, team, languages, and the source
-of each value. `companion guidance` ranks patterns, ADRs, and standards and
-attaches validated `reference_impls` where the code repository is available.
+of each value. `companion guidance` ranks patterns, ADRs, standards, flows,
+runbooks, and project docs, and attaches validated `reference_impls` where the
+code repository is available.
 
 `context` and `guidance` accept `--store <dir>` to read a checked-out store
 instead of the local mirror. That path is read-only, skips the user config and
@@ -228,10 +229,13 @@ skill provides the procedure.
   overlay so pending additions, edits, and deletions are visible.
 - **Explicit changesets**: a branch, a worktree, and a draft PR. No background
   sync, polling, or auto-push.
-- **Guidance for agents**: task-based ranking across patterns, ADRs, and
-  standards, with project → team → org precedence and explicit overrides.
-- **Local BM25 search** with field weighting, snippets, line numbers, and
-  matched terms.
+- **Guidance for agents**: task-based ranking across patterns, ADRs, standards,
+  flows, runbooks, and project docs, with project → team → org precedence and
+  explicit overrides.
+- **Local hybrid lexical search**: section-level BM25 by heading, field and
+  metadata weighting, camelCase/path tokenization, light stemming, bounded
+  trigram typo fallback, snippets, file-relative line numbers, matched terms,
+  and an optional `section` field. It runs offline and does not use embeddings.
 - **Bounded context** for agents, with pagination and visible warnings when open
   PRs cannot be checked.
 - **Code references** in document frontmatter, validated against the current
@@ -304,7 +308,7 @@ paths, and safety boundaries.
 | `companion ls [DIR] [--pending]` | List docs, optionally with active changeset state |
 | `companion cat <doc> [--rev R] [--pr N]` | Print a document from main, a revision, or a PR |
 | `companion search <query> [--all]` | Search the active overlay |
-| `companion guidance "<task>" [--store DIR] [--lang go]` | Ranked patterns, ADRs, and standards with code context |
+| `companion guidance "<task>" [--store DIR] [--lang go]` | Ranked guidance and relevant docs with code context |
 | `companion change` (`start`, `sync`, `submit`, `reopen`, `rebase`, `cleanup`, `abandon`, `join`, `adopt`) | Manage the changeset lifecycle |
 | `companion new <doc> --template ...` | Create a document from a canonical template |
 | `companion adr new "<title>"` | Create a date-stamped ADR |
@@ -357,6 +361,9 @@ active lock file.
 Read: `docs_get_context`, `docs_get_guidance`, `docs_list`, `docs_search`,
 `docs_read`, `docs_history`, `docs_diff`, `docs_pull`,
 `docs_validate_code_refs`, `docs_stale`, `docs_code_map`, `docs_code_find`.
+`docs_search` and `docs_get_guidance` results include `matched_terms` and `why`
+ranking explanations, and an additive `section` field naming the best matching
+heading when one is available.
 
 Changes: `docs_change_start`, `docs_change_join`, `docs_write`, `docs_patch`,
 `docs_move`, `docs_delete`, `docs_record_decision`, `docs_propose_pattern`,

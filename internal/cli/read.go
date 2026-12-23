@@ -308,7 +308,7 @@ func (a *App) guidanceCmd() *cobra.Command {
 	var storePath string
 	cmd := &cobra.Command{
 		Use:   "guidance <task>",
-		Short: "Find patterns, ADRs and standards for a task",
+		Short: "Find guidance and relevant docs for a task",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var ctx *config.Context

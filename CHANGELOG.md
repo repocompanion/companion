@@ -14,9 +14,22 @@ All notable changes to this project are documented here. The format follows
 - MCP protocol contract tests covering legacy version negotiation, roots
   advertisement and timeout fallback, tool schemas and annotations, resources,
   prompts, pagination cursors, and invalid-parameter error shapes.
+- Deterministic retrieval evaluation harness with a fixture docs store and
+  golden natural-language task queries, reporting recall@5 and MRR.
 
 ### Changed
 
+- Document search and guidance now use section-level BM25 chunks by heading
+  with document-level aggregation. Tokenization splits camelCase, snake_case,
+  and paths, normalizes plurals and common suffixes, and falls back to bounded
+  trigram similarity for typos. Ranking also uses metadata signals (topics,
+  related IDs, languages, status, scope, reference paths and symbols) while
+  keeping `matched_terms` and `why` transparent.
+- `docs_search` and `docs_get_guidance` results add an optional `section` field
+  naming the best matching heading; snippets and line numbers point at the best
+  matching section. Guidance now includes relevant flows, runbooks, READMEs,
+  and architecture docs in addition to patterns, ADRs, and standards, and omits
+  unmatched zero-score filler results.
 - Git commands now have a default two-minute deadline and capped output
   buffers; Ctrl-C cancels active Git and GitHub work and exits with status 130.
 - The MCP server now negotiates protocol versions `2024-11-05`, `2025-03-26`,

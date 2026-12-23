@@ -108,6 +108,8 @@ defaults:
 
 ## 5. CI
 
+`make verify` is the local formatting, vet, test, and build gate.
+
 Use `companion lint --store .` in the store checkout. It checks frontmatter,
 duplicate IDs within a scope, broken internal links, `overrides` targets and
 likely secrets. Add markdownlint and gitleaks for broader coverage.

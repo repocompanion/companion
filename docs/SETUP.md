@@ -231,7 +231,7 @@ Treat the CLI as part of the worker's toolchain so startup does not fetch it:
 - Include the `repo-companion` skill or your MCP client configuration in the
   image if workers use MCP. The MCP server runs on stdio (`companion mcp`); no
   port is opened.
-- Include Go 1.27.3+ or Universal Ctags only if workers validate code references
+- Include Go 1.27.5+ or Universal Ctags only if workers validate code references
   for those languages. `companion doctor --strict` does not fail on missing
   Ctags.
 

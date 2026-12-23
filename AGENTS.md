@@ -6,7 +6,7 @@ change.
 
 ## Workflow
 
-- Use Go 1.27.3+ and Git 2.30+.
+- Use Go 1.27.5+ and Git 2.30+.
 - Run `make verify` before proposing a change. It checks formatting with
   `gofmt`, runs `make vet`, runs `go test ./...`, and builds the module. Use
   `make fmt` to fix formatting.

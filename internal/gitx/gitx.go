@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
@@ -18,6 +19,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 const (
@@ -255,6 +257,9 @@ func SplitRemote(remote string) (host, owner, repo string, err error) {
 		return "", "", "", fmt.Errorf("not a hosted git remote: %s", RedactRemote(remote))
 	}
 
+	if !validRemoteHost(host) {
+		return "", "", "", fmt.Errorf("remote must be host/owner/repo, got %s", RedactRemote(remote))
+	}
 	pathPart = strings.Trim(pathPart, "/")
 	pathPart = strings.TrimSuffix(pathPart, ".git")
 	parts := strings.Split(pathPart, "/")
@@ -262,6 +267,18 @@ func SplitRemote(remote string) (host, owner, repo string, err error) {
 		return "", "", "", fmt.Errorf("remote must be host/owner/repo, got %s", RedactRemote(remote))
 	}
 	return strings.ToLower(host), parts[0], parts[1], nil
+}
+
+func validRemoteHost(host string) bool {
+	if host == "" || len(host) > 253 || host == "." || host == ".." || strings.HasPrefix(host, "-") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return true
+	}
+	return strings.IndexFunc(host, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.IsSpace(r) || r == '/' || r == '\\' || r == '@' || r == ':'
+	}) < 0
 }
 
 func validRepoPart(p string) bool {
@@ -295,13 +312,18 @@ func SplitGitHubRemote(remote string) (owner, repo string, err error) {
 	return owner, repo, nil
 }
 
-var urlUserInfo = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^/\s@]+@`)
+var (
+	urlUserInfo  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^/\s?#]+@`)
+	bareUserInfo = regexp.MustCompile(`([^\\\s/@:]+:)[^\\\s/]*@`)
+)
 
-// RedactRemote removes credentials from a URL or command line. It is used on
-// error text and display paths so a token embedded in a remote URL never lands
-// in logs or diagnostic output.
+// RedactRemote removes credentials from a URL or command line, including
+// malformed URLs and scp-like forms that carry "user:secret@". It is used on
+// error text and display paths so a token embedded in a remote never lands in
+// logs or diagnostic output.
 func RedactRemote(s string) string {
-	return urlUserInfo.ReplaceAllString(s, "${1}***@")
+	s = urlUserInfo.ReplaceAllString(s, "${1}***@")
+	return bareUserInfo.ReplaceAllString(s, "***@")
 }
 
 var (

@@ -217,6 +217,9 @@ func CleanRel(rel string) (string, error) {
 	if rel == "" {
 		return "", errors.New("path is required")
 	}
+	if strings.ContainsRune(rel, 0) {
+		return "", errors.New("path contains a NUL byte")
+	}
 	rel = strings.ReplaceAll(rel, "\\", "/")
 	if path.IsAbs(rel) || filepath.IsAbs(rel) {
 		return "", fmt.Errorf("absolute paths are not allowed: %s", rel)
@@ -228,7 +231,10 @@ func CleanRel(rel string) (string, error) {
 	if clean == ".." || strings.HasPrefix(clean, "../") {
 		return "", fmt.Errorf("path escapes the store: %s", rel)
 	}
-	if strings.HasPrefix(clean, ".git/") || clean == ".git" {
+	// Compare the first segment case-insensitively: on macOS and Windows a
+	// ".GIT" lookup can resolve to the store's real .git directory.
+	first, _, _ := strings.Cut(clean, "/")
+	if strings.EqualFold(first, ".git") {
 		return "", errors.New("the .git directory is not a document area")
 	}
 	return clean, nil

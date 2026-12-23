@@ -45,12 +45,28 @@ func waitForProcessExit(t *testing.T, pid int) {
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
 		err := syscall.Kill(pid, 0)
-		if errors.Is(err, syscall.ESRCH) {
+		if errors.Is(err, syscall.ESRCH) || isZombie(pid) {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("child process %d is still running after cancellation", pid)
+}
+
+// isZombie reports whether pid has exited but has not been reaped by its
+// parent, which can happen when the test environment's PID 1 does not reap
+// orphaned processes.
+func isZombie(pid int) bool {
+	b, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return false
+	}
+	s := string(b)
+	i := strings.LastIndex(s, ") ")
+	if i < 0 || i+2 >= len(s) {
+		return false
+	}
+	return s[i+2] == 'Z'
 }
 
 func TestRunCancellationKillsProcessGroup(t *testing.T) {

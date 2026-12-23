@@ -3,7 +3,7 @@
 Repo Companion plugs into two common setups: a developer working locally with a
 coding agent, and an automated factory where workers run without a human at the
 keyboard. Both use the same CLI, MCP server, docs store, and changeset workflow.
-This guide covers what to install and configure for each.
+This guide covers what to install and configure for each. `make verify` is the local formatting, vet, test, and build gate.
 
 For the central repository layout and branch protection, see
 [Store setup](STORE.md). For the package and storage model, see

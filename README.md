@@ -206,7 +206,13 @@ companion export context --format markdown --output context.md
 
 The repository also ships an [Agent Skill](https://agentskills.io) for clients
 that load `SKILL.md`. It teaches the agent when to ask for guidance and how the
-changeset workflow fits together, and it works alongside MCP. Install it with:
+changeset workflow fits together, and it works alongside MCP. The skill can
+bootstrap a missing setup: it detects the platform, installs `companion`
+(Homebrew, checksum-verified release binary, `go install`, or a local build),
+verifies it with `companion version` and `companion doctor --strict`, connects
+MCP or the exports, and asks for the docs-store remote and permission before
+running `companion init`. It asks before system-wide installs or `sudo`. Install
+the skill with:
 
 ```bash
 # Current project

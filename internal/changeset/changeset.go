@@ -453,6 +453,31 @@ func (m *Manager) wt(ctx context.Context, c state.Change, args ...string) (strin
 	return gitx.Run(ctx, c.Path, args...)
 }
 
+// abortRebase cleans up a stopped rebase. If the caller was cancelled (for
+// example by Ctrl-C), use a short fresh context so cleanup still runs.
+func (m *Manager) abortRebase(ctx context.Context, c state.Change) {
+	actx := ctx
+	if ctx == nil || ctx.Err() != nil {
+		var cancel context.CancelFunc
+		actx, cancel = context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+	}
+	_, _ = m.wt(actx, c, "rebase", "--abort")
+}
+
+// pendingSync records a failed remote step so local commits can be retried.
+// Cancellation is returned as-is: the user interrupted the operation.
+func (m *Manager) pendingSync(ctx context.Context, res Result, c state.Change, op string, err error) (Result, error) {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return res, ctxErr
+	}
+	c.NeedsSync = true
+	c.Error = err.Error()
+	_ = m.save(c)
+	res.Change, res.Pending = c, true
+	return res, &PendingError{Op: op, Err: err}
+}
+
 func (m *Manager) load() (*state.File, error) { return m.State.Load() }
 
 func (m *Manager) ensureFetchRefspec(ctx context.Context) {
@@ -1546,11 +1571,7 @@ func (m *Manager) syncLocked(ctx context.Context, c state.Change, source string)
 			pr, prErr = m.Forge.FindByBranch(ctx, c.Branch)
 		}
 		if prErr != nil {
-			c.NeedsSync = true
-			c.Error = prErr.Error()
-			_ = m.save(c)
-			res.Change, res.Pending = c, true
-			return res, &PendingError{Op: "refresh PR", Err: prErr}
+			return m.pendingSync(ctx, res, c, "refresh PR", prErr)
 		}
 		if pr != nil {
 			c.PR = pr.Number
@@ -1569,16 +1590,15 @@ func (m *Manager) syncLocked(ctx context.Context, c state.Change, source string)
 
 	m.ensureFetchRefspec(ctx)
 	if _, err := m.git(ctx, "fetch", "--prune", "origin"); err != nil {
-		c.NeedsSync = true
-		c.Error = err.Error()
-		_ = m.save(c)
-		res.Change, res.Pending = c, true
-		return res, &PendingError{Op: "sync fetch", Err: err}
+		return m.pendingSync(ctx, res, c, "sync fetch", err)
 	}
 	remoteRef := "refs/remotes/origin/" + c.Branch
 	if _, err := m.git(ctx, "rev-parse", "--verify", remoteRef); err == nil {
 		if _, err := m.wt(ctx, c, "rebase", "origin/"+c.Branch); err != nil {
-			_, _ = m.wt(ctx, c, "rebase", "--abort")
+			m.abortRebase(ctx, c)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return res, ctxErr
+			}
 			c.Error = "needs-rebase: remote branch and local work conflict"
 			c.NeedsSync = true
 			_ = m.save(c)
@@ -1599,11 +1619,7 @@ func (m *Manager) syncLocked(ctx context.Context, c state.Change, source string)
 		_, err = m.wt(ctx, c, "push", "-u", "origin", "HEAD:"+c.Branch)
 	}
 	if err != nil {
-		c.NeedsSync = true
-		c.Error = err.Error()
-		_ = m.save(c)
-		res.Change, res.Pending = c, true
-		return res, &PendingError{Op: "sync push", Err: err}
+		return m.pendingSync(ctx, res, c, "sync push", err)
 	}
 	res.Pushed = true
 	c.NeedsSync = false
@@ -1624,22 +1640,14 @@ func (m *Manager) syncLocked(ctx context.Context, c state.Change, source string)
 		pr, prErr = m.Forge.FindByBranch(ctx, c.Branch)
 	}
 	if prErr != nil {
-		c.NeedsSync = true
-		c.Error = prErr.Error()
-		_ = m.save(c)
-		res.Change, res.Pending = c, true
-		return res, &PendingError{Op: "refresh PR after push", Err: prErr}
+		return m.pendingSync(ctx, res, c, "refresh PR after push", prErr)
 	}
 	body := forge.ManagedBody("", c.ID, c.Area, res.Files, "Companion-Source: "+source, "Companion-Machine: "+machine(m.Ctx))
 	if pr == nil {
 		title := fmt.Sprintf("docs(%s): %s", path.Base(c.Area), c.Title)
 		pr, err = m.Forge.CreateDraft(ctx, title, c.Branch, "main", body)
 		if err != nil {
-			c.NeedsSync = true
-			c.Error = err.Error()
-			_ = m.save(c)
-			res.Change, res.Pending = c, true
-			return res, &PendingError{Op: "create PR", Err: err}
+			return m.pendingSync(ctx, res, c, "create PR", err)
 		}
 	} else {
 		c.PR = pr.Number
@@ -1655,6 +1663,9 @@ func (m *Manager) syncLocked(ctx context.Context, c state.Change, source string)
 		}
 		body = forge.ManagedBody(pr.Body, c.ID, c.Area, res.Files, "Companion-Source: "+source, "Companion-Machine: "+machine(m.Ctx))
 		if _, err := m.Forge.Update(ctx, pr.Number, pr.Title, body); err != nil {
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return res, ctxErr
+			}
 			res.Warning = "PR body update failed: " + err.Error()
 		}
 	}
@@ -1718,21 +1729,27 @@ func (m *Manager) SubmitWithOptions(ctx context.Context, idOrArea, summary, sour
 
 	// Rebase on main only if needed. Never do this silently during normal sync.
 	if _, err := m.git(ctx, "fetch", "origin", "main"); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return res, ctxErr
+		}
 		return res, &PendingError{Op: "submit fetch main", Err: err}
 	}
 	if _, err := m.wt(ctx, c, "merge-base", "--is-ancestor", "origin/main", "HEAD"); err != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return res, ctxErr
+		}
 		if _, err := m.wt(ctx, c, "rebase", "origin/main"); err != nil {
-			_, _ = m.wt(ctx, c, "rebase", "--abort")
+			m.abortRebase(ctx, c)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return res, ctxErr
+			}
 			c.Error = "needs-rebase: conflicts with main"
 			c.NeedsSync = true
 			_ = m.save(c)
 			return res, fmt.Errorf("rebase on main conflicted; branch left untouched, PR remains draft")
 		}
 		if _, err := m.wt(ctx, c, "push", "--force-with-lease", "origin", "HEAD:"+c.Branch); err != nil {
-			c.NeedsSync = true
-			c.Error = err.Error()
-			_ = m.save(c)
-			return res, &PendingError{Op: "submit push", Err: err}
+			return m.pendingSync(ctx, res, c, "submit push", err)
 		}
 		res.Pushed = true
 		res.Files, err = m.files(ctx, c)
@@ -1885,14 +1902,20 @@ func (m *Manager) Rebase(ctx context.Context, idOrArea string) (state.Change, er
 	}
 	if _, err := m.git(ctx, "rev-parse", "--verify", "refs/remotes/origin/"+c.Branch); err == nil {
 		if _, err := m.wt(ctx, c, "rebase", "origin/"+c.Branch); err != nil {
-			_, _ = m.wt(ctx, c, "rebase", "--abort")
+			m.abortRebase(ctx, c)
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return state.Change{}, ctxErr
+			}
 			c.Error = "needs-rebase"
 			_ = m.save(c)
 			return state.Change{}, fmt.Errorf("conflict with origin/%s; resolve manually in %s", c.Branch, c.Path)
 		}
 	}
 	if _, err := m.wt(ctx, c, "rebase", "origin/main"); err != nil {
-		_, _ = m.wt(ctx, c, "rebase", "--abort")
+		m.abortRebase(ctx, c)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return state.Change{}, ctxErr
+		}
 		c.Error = "needs-rebase with main"
 		_ = m.save(c)
 		return state.Change{}, fmt.Errorf("conflict with main; resolve manually in %s", c.Path)

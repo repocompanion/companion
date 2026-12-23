@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -39,7 +38,7 @@ func (a *App) explicitStore(path string) (*explicitStore, error) {
 	if !info.IsDir() {
 		return nil, fmt.Errorf("store %s is not a directory", root)
 	}
-	detected := gitx.Detect(context.Background(), a.Cwd)
+	detected := gitx.Detect(a.ctx(), a.Cwd)
 	repo, err := config.LoadRepo(detected.Root)
 	if err != nil {
 		return nil, fmt.Errorf("load repository config: %w", err)
@@ -48,7 +47,7 @@ func (a *App) explicitStore(path string) (*explicitStore, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load store registry: %w", err)
 	}
-	ctx := config.Resolve(context.Background(), config.ResolveInput{
+	ctx := config.Resolve(a.ctx(), config.ResolveInput{
 		Cwd:      a.Cwd,
 		Flags:    config.Flags{Project: a.Project, Team: a.Team, Domain: a.Domain, Languages: a.Languages},
 		Repo:     repo,

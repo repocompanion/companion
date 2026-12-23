@@ -70,6 +70,11 @@ PR status, review comments, or a PR-specific read.
   private file modes.
 - **Concurrency:** per-area file locks serialize Git work; `state.json` has its
   own cross-process lock and is rebuildable.
+- **Bounded Git execution:** Git commands get a default two-minute deadline,
+  capped stdout/stderr, and non-interactive cancellation kills the whole Git
+  process group. Ctrl-C cancels active work and exits with status `130`.
+- **Bounded GitHub calls:** REST and GraphQL clients use a 30-second timeout and
+  cap response bodies at 16 MiB.
 - **Local usage:** a separate, private append-only journal records completed MCP
   tool executions. Its cross-process lock is independent of changeset state;
   recording failures never change tool results. History is best effort and

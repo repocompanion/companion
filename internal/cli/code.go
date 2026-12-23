@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -28,7 +27,7 @@ func (a *App) codeContext() (*runtime.Session, string, error) {
 	if s.Context.RepoRoot == "" {
 		return nil, "", fmt.Errorf("not inside a code repository")
 	}
-	commit, err := gitx.Run(context.Background(), s.Context.RepoRoot, "rev-parse", "HEAD")
+	commit, err := gitx.Run(a.ctx(), s.Context.RepoRoot, "rev-parse", "HEAD")
 	if err != nil {
 		return nil, "", err
 	}
@@ -41,7 +40,7 @@ func (a *App) codeIndex() (*codeindex.Registry, *codeindex.Catalog, error) {
 		return nil, nil, err
 	}
 	reg := codeindex.NewDefaultRegistry()
-	cat, err := reg.Index(context.Background(), codeindex.IndexRequest{
+	cat, err := reg.Index(a.ctx(), codeindex.IndexRequest{
 		Repo: s.Context.Project, Root: s.Context.RepoRoot, Commit: commit,
 	})
 	if err != nil {
@@ -120,7 +119,7 @@ func (a *App) codeFindCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			sym, err := reg.Resolve(context.Background(), codeindex.ResolveRequest{
+			sym, err := reg.Resolve(a.ctx(), codeindex.ResolveRequest{
 				Repo: cat.Repo, Root: s.Context.RepoRoot, Commit: cat.Commit,
 				Path: codePath, Symbol: args[0],
 			})

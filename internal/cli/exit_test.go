@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 )
@@ -15,6 +17,9 @@ func TestExitCode(t *testing.T) {
 		{"ok", nil, ExitOK},
 		{"failure", errors.New("boom"), ExitFailure},
 		{"pending", ErrPending, ExitPending},
+		{"canceled", context.Canceled, ExitInterrupted},
+		{"wrapped canceled", fmt.Errorf("sync fetch: %w", context.Canceled), ExitInterrupted},
+		{"pending wrapped canceled", fmt.Errorf("%w: %w", ErrPending, context.Canceled), ExitInterrupted},
 	}
 	for _, c := range cases {
 		if got := ExitCode(c.err); got != c.want {

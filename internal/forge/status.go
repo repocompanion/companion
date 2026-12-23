@@ -1,11 +1,8 @@
 package forge
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
-	"net/http"
 	"time"
 
 	"github.com/google/go-github/v68/github"
@@ -180,58 +177,26 @@ func (c *Client) reviewInfo(ctx context.Context, number int) (reviewInfo, error)
     }
   }
 }`
-	payload := map[string]any{
-		"query": query,
-		"variables": map[string]any{
-			"owner": c.Owner, "repo": c.Repo, "number": number,
-		},
+	var data struct {
+		Repository struct {
+			PullRequest *struct {
+				ReviewDecision string `json:"reviewDecision"`
+				ReviewThreads  struct {
+					TotalCount int `json:"totalCount"`
+					Nodes      []struct {
+						IsResolved bool `json:"isResolved"`
+					} `json:"nodes"`
+				} `json:"reviewThreads"`
+			} `json:"pullRequest"`
+		} `json:"repository"`
 	}
-	b, _ := json.Marshal(payload)
-	apiURL, err := c.graphqlURL()
-	if err != nil {
+	variables := map[string]any{
+		"owner": c.Owner, "repo": c.Repo, "number": number,
+	}
+	if err := c.graphql(ctx, query, variables, &data); err != nil {
 		return reviewInfo{}, err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, apiURL, bytes.NewReader(b))
-	if err != nil {
-		return reviewInfo{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+c.Token)
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "application/vnd.github+json")
-	client := &http.Client{Timeout: 30 * time.Second}
-	resp, err := client.Do(req)
-	if err != nil {
-		return reviewInfo{}, err
-	}
-	defer resp.Body.Close()
-	var result struct {
-		Data struct {
-			Repository struct {
-				PullRequest *struct {
-					ReviewDecision string `json:"reviewDecision"`
-					ReviewThreads  struct {
-						TotalCount int `json:"totalCount"`
-						Nodes      []struct {
-							IsResolved bool `json:"isResolved"`
-						} `json:"nodes"`
-					} `json:"reviewThreads"`
-				} `json:"pullRequest"`
-			} `json:"repository"`
-		} `json:"data"`
-		Errors []struct {
-			Message string `json:"message"`
-		} `json:"errors"`
-	}
-	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return reviewInfo{}, err
-	}
-	if len(result.Errors) > 0 {
-		return reviewInfo{}, fmt.Errorf("GitHub GraphQL: %s", result.Errors[0].Message)
-	}
-	if resp.StatusCode >= 300 {
-		return reviewInfo{}, fmt.Errorf("GitHub GraphQL returned HTTP %d", resp.StatusCode)
-	}
-	pr := result.Data.Repository.PullRequest
+	pr := data.Repository.PullRequest
 	if pr == nil {
 		return reviewInfo{}, fmt.Errorf("pull request #%d not found", number)
 	}

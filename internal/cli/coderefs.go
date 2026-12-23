@@ -29,7 +29,7 @@ fall back to git grep (reported as unverified).`,
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			docs, err := a.codeRefDocs(ctx, s, all, scope, docPath)
 			if err != nil {
 				return err
@@ -72,7 +72,7 @@ func (a *App) staleCodeRefsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			docs, err := a.codeRefDocs(ctx, s, all, scope, docPath)
 			if err != nil {
 				return err

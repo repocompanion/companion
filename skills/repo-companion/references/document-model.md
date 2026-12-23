@@ -19,8 +19,8 @@ docs-store/
     └── standards/
 ```
 
-Resolution is project → team → org. A project doc with `overrides:` replaces
-the named document rather than competing with it.
+Resolution is project → team → org. For guidance ranking, a project doc with
+`overrides:` suppresses the named document rather than competing with it.
 
 ## Canonical project layout
 
@@ -64,7 +64,7 @@ Optional keys: `superseded_by`, `overrides`, `topics`, `languages`, `related`,
 
 - `kind`: `project-doc` | `adr` | `flow` | `runbook` | `pattern` | `standard`
 - `status`: `proposed` | `approved` | `deprecated` | `superseded`
-- `related`: document IDs, not paths.
+- `related`: document IDs (paths are also resolved as a fallback).
 - `reference_impls[]`: `repo`, `path`, optional `symbol`, `kind`, `ref`,
   `commit`, `fingerprint`. Code references are validated against the current
   checkout.
@@ -84,7 +84,7 @@ Optional keys: `superseded_by`, `overrides`, `topics`, `languages`, `related`,
 - No absolute paths, traversal, `.git`, or symlink escapes.
 - Doc IDs are unique within a scope; `lint` also checks links and overrides.
 
-If the validator rejects a path, read `docs_get_context.structure` (or
-`companion context --json`) — it returns the expected layout, required
-frontmatter, and rules. Do not work around a rejected path by inventing another
-one.
+If the validator rejects a path, read `docs_get_context.structure` — it returns
+the expected layout, required frontmatter, and rules. `companion context --json`
+shows the resolved context but not the structure. Do not work around a rejected
+path by inventing another one.

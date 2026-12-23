@@ -10,7 +10,7 @@ to find them.
 | **Backstage TechDocs** | Strong catalog, ownership, and portal UX | Requires a portal and build pipeline; docs usually stay per-component; agent access depends on extra integration | Git-native, no portal, docs are pull requests, MCP/CLI reads are local |
 | **Confluence / Notion** | Familiar authoring and permissions | Content is outside the code review flow; agents need a separate integration; links and ownership drift | Docs are Markdown in one Git repo with normal PR review and CODEOWNERS |
 | **adr-tools / per-repo Markdown** | Excellent ADR discipline | Decisions are scattered by repository; no cross-project guidance or search | Central `adr/`, `patterns/`, `standards/`, and project areas with one search index |
-| **Plain docs-as-code monorepo** | Simple and transparent | Agents still need to know where to look; no changeset/PR flow or guidance ranking | Adds changesets, guidance ranking, confirmations, and an MCP server on top of docs-as-code |
+| **Plain docs-as-code monorepo** | Simple and transparent | Agents still need to know where to look; no changeset/PR flow or guidance ranking | Adds changesets, guidance ranking, and an MCP server on top of docs-as-code |
 
 ## When Repo Companion is a good fit
 

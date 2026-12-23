@@ -129,7 +129,7 @@ when you want them there.
 Agents and humans use the same read surface:
 
 ```bash
-companion context                                   # project, team, area, open PRs
+companion context                                   # project, team, area, provenance
 companion guidance "implement an SQS consumer in Go" --lang go
 companion search "dead-letter" --all
 companion cat projects/your-org/payments-api/README.md
@@ -183,9 +183,10 @@ companion doctor --strict
 companion status
 ```
 
-`doctor --strict` exits non-zero when `git`, `store`, `remote`, or the GitHub
-token check fails; optional Ctags is not a failure. To see whether connected
-agents are actually calling Companion:
+`doctor --strict` exits non-zero when any required check fails, including
+`git`, `store`, `remote`, the GitHub token, the main mirror, worktrees, and
+state; optional Ctags is not a failure. To see whether connected agents are
+actually calling Companion:
 
 ```bash
 companion usage
@@ -320,8 +321,9 @@ with base_rev, sync the draft PR, run submit, and stop; a human merges.
 The write path is the same as for a developer:
 
 1. `companion change start "<topic>"` (or `docs_change_start`).
-2. Read the current document and keep `base_rev`; then `docs_write` /
-   `docs_patch` (or `companion new`, `companion edit`, and worktree edits).
+2. Read the current document and keep its returned `hash` as `base_rev`; then
+   `docs_write` / `docs_patch` (or `companion new`, `companion edit`, and
+   worktree edits).
 3. `companion change sync` / `docs_change_sync` commits, pushes the branch, and
    creates or updates a **draft** PR.
 4. `companion change submit -m "<summary>"` / `docs_change_submit` runs preflight,
@@ -356,7 +358,7 @@ Exit code `130` means the operation was interrupted; local commits remain.
 Use these as readiness and post-run checks:
 
 ```bash
-companion doctor --strict             # setup gate: git, store, remote, GitHub token
+companion doctor --strict             # setup gate for all required checks
 companion status --json               # local mirror, changesets, dirty files, PR state
 companion usage --since 24h           # local MCP tool calls, errors, and clients
 ```

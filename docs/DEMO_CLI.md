@@ -42,9 +42,9 @@ Default `DEMO` is `/tmp/companion-cli-demo`.
 | # | Command | What to look for |
 |---:|---|---|
 | 1 | `companion init --remote <store>` | Store, mirror and config paths; `ssh: ok`; GitHub-token warning (expected offline) |
-| 2 | `companion context` | Project `acme/api`, team `payments`, languages `go`, area `projects/acme/api`, each with its source |
+| 2 | `companion context` | Project `acme/api`, team `payments`, languages `go`, area `projects/acme/api` (sources shown for resolved fields) |
 | 3 | `companion guidance "implement an SQS consumer in Go" --lang go` | Ranked `SQS consumer` pattern, a `ref:` line and a validated `code:` line |
-| 4 | `companion validate-code-refs --all` | `1 valid paths, 0 missing`, symbol/path valid and drift fresh |
+| 4 | `companion validate-code-refs --all` | `1 documents, 1 references: 1 valid paths, 0 missing, 0 external, 0 unverified, 0 stale` |
 | 5 | `companion search "dead-letter" --all` | Hit in `org/patterns/messaging/sqs.md` |
 | 6 | `companion change start "refund flow"` | Changeset ID, branch and worktree; `PR - (none)` |
 | 7 | `companion new flows/refund.md --title "Refund flow"` | `created ... in changeset ...` |
@@ -121,7 +121,7 @@ Expected:
 For a video, this is a good place to open the file in an editor:
 
 ```bash
-EDITOR="nano" "$COMPANION_BIN" edit flows/refund.md
+VISUAL="nano" "$COMPANION_BIN" edit flows/refund.md
 ```
 
 Add a sentence under `## Trigger`, save, and run `companion status` again to show
@@ -185,6 +185,9 @@ CLI demo complete.
 
 ```bash
 export DEMO=/tmp/companion-cli-demo
+export COMPANION_HOME="$DEMO/companion-home"
+export COMPANION_CONFIG="$DEMO/companion-config.yaml"
+export COMPANION_BIN=/absolute/path/to/companion
 
 git --git-dir="$DEMO/docs-store.git" for-each-ref \
   --format='%(refname)' refs/heads/docs
@@ -235,8 +238,8 @@ commands are identical.
 - The `init` command prints an MCP setup snippet. A CLI-only user can ignore it.
 - `companion lint` without `--store` lints the main mirror, not the active
   changeset. The script passes the worktree path explicitly.
-- Guidance provider output may be `go` or `ctags` depending on whether
-  Universal Ctags is installed.
+- The demo's Go reference uses the native `go` provider; Universal Ctags adds
+  a fallback for non-Go symbols.
 - Changeset IDs, scores, hashes, usernames and timestamps vary on each run.
 - The script uses `jq` only in the optional manual lint step; the script itself
   does not require it.

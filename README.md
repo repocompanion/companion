@@ -87,12 +87,12 @@ git clone https://github.com/repocompanion/companion.git
 cd companion
 make build        # ./companion
 make test
-make verify       # gofmt check, go vet, go test, and build (same checks as CI)
+make verify       # gofmt check, go vet, go test, and build
 ```
 
 Optional tooling: **Universal Ctags** adds non-Go symbol indexing. Go code works
-without it. The first line of `ctags --version` must say `Universal Ctags`; the
-BSD `ctags` bundled with macOS is not used.
+without it. `ctags --version` must report `Universal Ctags`; the BSD `ctags`
+bundled with macOS is not used.
 
 ```bash
 # macOS
@@ -317,7 +317,9 @@ paths, and safety boundaries.
 | `companion cat <doc> [--rev R] [--pr N]` | Print a document from main, a revision, or a PR |
 | `companion search <query> [--all]` | Search the active overlay |
 | `companion guidance "<task>" [--store DIR] [--lang go]` | Ranked guidance and relevant docs with code context |
-| `companion change` (`start`, `sync`, `submit`, `reopen`, `rebase`, `cleanup`, `abandon`, `join`, `adopt`) | Manage the changeset lifecycle |
+| `companion change` (`start`, `list`, `switch`, `join`, `sync`, `submit`, `reopen`, `rebase`, `cleanup`, `abandon`, `adopt`) | Manage the changeset lifecycle |
+| `companion config` (`get`, `set`, `init-repo`) | Read and write user or repo configuration |
+| `companion registry add-repo <owner/repo>` | Map a repository to a team through a docs PR |
 | `companion new <doc> --template ...` | Create a document from a canonical template |
 | `companion adr new "<title>"` | Create a date-stamped ADR |
 | `companion edit\|move\|restore` | Edit, rename with history, or restore a document |
@@ -328,7 +330,7 @@ paths, and safety boundaries.
 | `companion validate-code-refs [--all]` | Validate reference paths, symbols, and drift |
 | `companion stale [--all]` | Show documents with stale code references |
 | `companion code map\|find` | Inspect the current repository’s symbols |
-| `companion doctor [--strict] [--repair]` | Check git, store, auth, mirror, state, and providers |
+| `companion doctor [--strict] [--repair] [--online]` | Check git, store, auth, mirror, state, and providers |
 | `companion mcp` | Run the MCP server on stdio |
 | `companion version` | Print the build version |
 

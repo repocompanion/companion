@@ -91,6 +91,7 @@ PR status, review comments, or a PR-specific read.
 | `internal/mcpserver` | MCP tools, resources, prompts, roots, pagination |
 | `internal/runtime` | Wires config, store, forge, state, and changesets per session |
 | `internal/config` | Layered configuration, context resolution, registry |
+| `internal/gitx` | Bounded Git execution, remote redaction, repository detection |
 | `internal/store` | Bare repo, mirror, document parsing, contained reads |
 | `internal/changeset` | Worktrees, overlays, sync, submit, writes, reconciliation |
 | `internal/forge` | GitHub REST and GraphQL operations |
@@ -102,6 +103,7 @@ PR status, review comments, or a PR-specific read.
 | `internal/codeindex` | Go, ctags, and fallback reference validation |
 | `internal/importdocs` | Legacy Markdown tree classification and migration report |
 | `internal/export` | Managed AGENTS.md, llms.txt, and JSON/Markdown bundles |
+| `internal/templates` | Embedded canonical document templates |
 | `internal/secret` | Local credential heuristic |
 | `internal/state` | Rebuildable changeset cache |
 | `internal/usage` | Local MCP execution history and time-filtered usage reports |

@@ -171,12 +171,12 @@ say "Guidance returns ranked patterns with validated reference implementations."
 printf '$ companion guidance "implement an SQS consumer in Go" --lang go\n'
 (cd "$demo/acme-api" && "$binary" guidance "implement an SQS consumer in Go" --lang go)
 note "Expected: SQS consumer, a ref: line, and a code: line with valid path/symbol."
-note "The provider is go, or ctags when Universal Ctags is installed."
+note "The Go reference uses the native go provider; Universal Ctags adds non-Go fallback."
 
 section "6. Validate code references"
 printf '$ companion validate-code-refs --all\n'
 (cd "$demo/acme-api" && "$binary" validate-code-refs --all)
-note "Expected: 1 valid path, 0 missing, 0 stale."
+note "Expected: 1 documents, 1 references: 1 valid paths, 0 missing, 0 external, 0 unverified, 0 stale."
 
 section "7. Search project and org docs"
 printf '$ companion search "dead-letter" --all\n'

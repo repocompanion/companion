@@ -55,8 +55,9 @@ Then locate yourself:
 - If GitHub authentication is missing, reads may still work, but PR steps need
   `gh auth login` or `COMPANION_FORGE_TOKEN`. Ask the user to authenticate; do
   not create or invent a token.
-- `docs_get_context` / `companion context` resolves the project, team, area, and
-  languages, and reports missing required docs and open PRs.
+- `docs_get_context` resolves the project, team, area, and languages, and
+  reports missing required docs and open PRs. `companion context` resolves the
+  same fields with provenance, but does not check open PRs or required docs.
 - If the mirror is more than a day old, `docs_pull` / `companion pull`.
 
 ## Choose the lane
@@ -81,7 +82,7 @@ surrounding doc is how a store rots.
 2. **Orientation** — `docs_get_context`, then `docs_list`
    (`scope: project|team|org|all`) or `docs_search` for a topic.
 3. **Full content** — `docs_read`; CLI: `companion cat <path>`. Keep the
-   returned `base_rev` if an edit may follow.
+   returned `hash` and pass it as `base_rev` if an edit may follow.
 4. **Why or when** — `docs_history` / `docs_diff` for versions and diffs.
 
 Precedence is project → team → org. Say so when two docs disagree.
@@ -94,7 +95,8 @@ Prefer MCP. The sequence is:
    If an open shared PR covers this work, ask before `docs_change_join`.
 2. `docs_change_start` with a short title, or let the first write auto-create
    one. One area per changeset.
-3. Read the current file with `docs_read` and keep its `base_rev`.
+3. Read the current file with `docs_read` and keep its `hash` for the
+   `base_rev` field.
 4. `docs_write` for a new document; `docs_patch` for an existing one. Prefer
    targeted edits over whole-file replacement. Both require a canonical path
    and valid frontmatter; existing files require `base_rev`.
@@ -105,7 +107,8 @@ Prefer MCP. The sequence is:
    `--skip-lint` / `--skip-code-refs` unless the user explicitly asks.
 8. Stop. A human merges.
 
-`org/` and `teams/` are special: `docs_write` rejects them. Use
+`org/`, `teams/`, and `.companion/` are special: `docs_write`, `docs_patch`,
+`docs_move`, and `docs_delete` reject agent writes there. Use
 `docs_record_decision` for an ADR and `docs_propose_pattern` for a pattern.
 
 After review: `docs_review_comments` → `docs_change_reopen` if the changeset is
@@ -139,7 +142,8 @@ the edit to the user.
 ## Verify before you claim done
 
 - `docs_change_status` / `companion status` — no dirty files, correct PR state.
-- `companion lint` on the changed docs (submit runs it already).
+- `companion lint --store <worktree>` on the changeset worktree (`submit` runs
+  lint already; plain `companion lint` checks the main mirror).
 - `docs_validate_code_refs` / `companion validate-code-refs` when references
   changed.
 - Report the doc paths and the PR number. Never claim a merge.

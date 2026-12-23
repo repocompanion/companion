@@ -22,11 +22,6 @@ come in. Discussion and well-scoped proposals are welcome in
 
 - Split `internal/changeset` into focused units and introduce a shared
   application-service layer so CLI and MCP behavior cannot drift.
-- Add read-size limits and cancellation/deadlines to every network and Git
-  operation; make Ctrl-C work consistently.
-- Broaden MCP protocol compatibility and add contract tests for older clients.
-- Add fuzz targets for frontmatter, path resolution, remote parsing, cursors,
-  and slug generation.
 - Improve GitHub Enterprise support and document its configuration.
 - Add a public example docs store and a short recorded demo of the agent loop.
 
@@ -49,7 +44,7 @@ come in. Discussion and well-scoped proposals are welcome in
   the design.
 - A general-purpose wiki or knowledge base. Repo Companion is a Git-backed
   documentation workflow for coding agents and their humans.
-- GitLab support in the 0.1 line. The code currently targets GitHub.
+- GitLab support. The code currently targets GitHub.
 
 ## How to influence the roadmap
 

@@ -24,8 +24,8 @@ and the export when it does not.
 ## Do I need GitHub?
 
 For the full workflow, yes: Git transport is SSH or HTTPS and pull requests use
-the GitHub API. GitLab is not implemented in the 0.1 line. The CLI demo runs
-fully offline against a local bare repository.
+the GitHub API. GitLab is not implemented. The CLI demo runs fully offline
+against a local bare repository.
 
 ## How does authentication work?
 

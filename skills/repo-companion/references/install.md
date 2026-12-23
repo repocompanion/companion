@@ -220,8 +220,9 @@ Once the store and authentication are in place, run:
 companion doctor --strict
 ```
 
-`--strict` exits non-zero when `git`, `store`, `remote`, or GitHub token checks
-fail; optional Universal Ctags is not a failure. If a wrong remote was
+`--strict` exits non-zero when any required check fails, including `git`,
+`store`, `remote`, the GitHub token, the main mirror, worktrees, and state;
+optional Universal Ctags is not a failure. If a wrong remote was
 configured, fix it only with the user's confirmation. Do not weaken
 authentication or branch-protection settings. For read-only use,
 `companion context --store <dir>` and `companion guidance "<task>" --store <dir>`

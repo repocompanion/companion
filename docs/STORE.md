@@ -23,8 +23,7 @@ docs-store/
 │   ├── CODEOWNERS
 │   └── workflows/docs-ci.yml
 ├── .companion/
-│   ├── registry.yaml
-│   └── templates/            # optional team templates
+│   └── registry.yaml
 ├── org/
 │   ├── adr/
 │   ├── patterns/
@@ -135,10 +134,11 @@ jobs:
 ```
 
 The reference validation in `companion lint` runs when a code repository is
-available. Running `companion lint --store .` from a checkout of the docs store
-(without a code repository) checks the structural subset; run
-`companion validate-code-refs` from the service repository to validate
-`reference_impls` paths and symbols.
+available. Running `companion lint --store .` outside a Git repository checks
+the structural subset only. Inside a checkout, including a checkout of the docs
+store, code-reference validation also runs and reports advisory warnings for
+references that do not resolve there; run `companion validate-code-refs` from
+the service repository to validate `reference_impls` paths and symbols.
 
 ## 6. Seed content
 

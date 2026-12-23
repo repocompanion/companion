@@ -7,7 +7,7 @@ fallback and the human path.
 
 | Goal | MCP | CLI |
 |---|---|---|
-| Resolve project, team, area | `docs_get_context` | `companion context --json` |
+| Resolve project, team, area | `docs_get_context` | `companion project --json` (or `companion context`) |
 | List docs | `docs_list` (`scope`, `cursor`, `limit`) | `companion ls [DIR] [--pending]` |
 | Search | `docs_search` (`query`, `scope`, `limit`) | `companion search "<query>" [--all]` |
 | Read one doc | `docs_read` (`path`, `rev`, `pr`) | `companion cat <path> [--rev R] [--pr N]` |
@@ -33,7 +33,7 @@ draft --abandon--> closed
 | Start | `docs_change_start` (`title`, `area`) | `companion change start "<topic>" [--area …]` |
 | Join a shared PR | `docs_change_join` (`pr`) | `companion change join <pr>` |
 | Create a doc | `docs_write` (`path`, `content`, `base_rev`) | `companion new <path> --template <kind>` |
-| Edit a doc | `docs_patch` (`path`, `edits` or `unified_diff`, `base_rev`) | `companion edit <path>` (opens `$EDITOR`) |
+| Edit a doc | `docs_patch` (`path`, `edits` or `unified_diff`, `base_rev`) | `companion edit <path>` (opens `$VISUAL`, then `$EDITOR`) |
 | Move/rename | `docs_move` (`path`, `new_path`, `base_rev`) | `companion move <path> <new-path>` |
 | Delete | `docs_delete` (`path`, `base_rev`) | — |
 | Record an ADR | `docs_record_decision` | `companion adr new "<title>"` |
@@ -46,12 +46,13 @@ draft --abandon--> closed
 
 ## Write specifics
 
-- `base_rev` is the blob hash returned by `docs_read`. It is required for
-  existing files, `docs_move`, and `docs_delete`.
+- `docs_read` returns the blob hash in `hash`; pass it as `base_rev`. It is
+  required for existing files, `docs_move`, and `docs_delete`.
 - A stale write returns `base_rev_required_or_stale` with the latest content
   and hash. Re-read, re-apply, retry.
-- `docs_write` and `docs_patch` reject `org/` and `teams/` paths. Those areas
-  go through `docs_record_decision` / `docs_propose_pattern`.
+- `docs_write`, `docs_patch`, `docs_move`, and `docs_delete` reject `org/`,
+  `teams/`, and `.companion/` paths. Organization and team documents go through
+  `docs_record_decision` / `docs_propose_pattern`.
 - `docs_change_sync` only creates a **draft** PR. `docs_change_submit` marks it
   ready and freezes it.
 - There is no merge, abandon, or cleanup MCP tool. Do not look for one.

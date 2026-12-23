@@ -112,7 +112,7 @@ Then inspect and sync the resulting changeset.
 ## `ctags` is missing or not Universal Ctags
 
 Go code works without ctags. For non-Go symbol validation install Universal
-Ctags and check the first line of `ctags --version`; the BSD `ctags` bundled with
+Ctags and check that `ctags --version` reports it; the BSD `ctags` bundled with
 macOS does not provide JSON output.
 
 ## `state.json` is corrupt or worktrees look wrong

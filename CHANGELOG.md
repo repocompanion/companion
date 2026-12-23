@@ -9,6 +9,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The shipped `repo-companion` agent skill now bootstraps setup through
+  `references/install.md`: it detects the platform, installs and verifies the
+  CLI, connects MCP or the exports, and asks for the docs-store remote and
+  permission before running `companion init`. It asks before system-wide
+  installs or `sudo`.
 - Local MCP usage history and `companion usage [--since 7d]` to report tool
   executions, errors, and last-used times by client application and tool.
 - MCP protocol contract tests covering legacy version negotiation, roots

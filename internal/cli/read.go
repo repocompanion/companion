@@ -73,7 +73,7 @@ func (a *App) projectCmd() *cobra.Command {
 				if rerr != nil {
 					return rerr
 				}
-				s, err = rt.Session(context.Background(), a.Project, a.Team, a.Domain, a.Languages)
+				s, err = rt.Session(a.ctx(), a.Project, a.Team, a.Domain, a.Languages)
 			} else {
 				s, err = a.session()
 			}
@@ -122,7 +122,7 @@ func (a *App) lsCmd() *cobra.Command {
 			if dir == "" {
 				return fmt.Errorf("no area resolved; pass a directory")
 			}
-			o, err := s.Manager.OverlayDir(context.Background(), dir)
+			o, err := s.Manager.OverlayDir(a.ctx(), dir)
 			if err != nil {
 				return err
 			}
@@ -167,7 +167,7 @@ func (a *App) lsCmd() *cobra.Command {
 				if ar, err := changeset.AreaForPath(dir); err == nil {
 					area = ar
 				}
-				prs, err := s.Runtime.Forge.ListOpenForArea(context.Background(), area)
+				prs, err := s.Runtime.Forge.ListOpenForArea(a.ctx(), area)
 				if err != nil {
 					return err
 				}
@@ -205,7 +205,7 @@ func (a *App) catCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			var content, source, state string
 			switch {
 			case pr > 0:
@@ -268,7 +268,7 @@ func (a *App) searchCmd() *cobra.Command {
 			if all {
 				dir = ""
 			}
-			o, err := s.Manager.OverlayDir(context.Background(), dir)
+			o, err := s.Manager.OverlayDir(a.ctx(), dir)
 			if err != nil {
 				return err
 			}
@@ -308,7 +308,7 @@ func (a *App) guidanceCmd() *cobra.Command {
 	var storePath string
 	cmd := &cobra.Command{
 		Use:   "guidance <task>",
-		Short: "Find patterns, ADRs and standards for a task",
+		Short: "Find guidance and relevant docs for a task",
 		Args:  cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var ctx *config.Context
@@ -334,7 +334,7 @@ func (a *App) guidanceCmd() *cobra.Command {
 					return err
 				}
 				ctx, mgr = s.Context, s.Manager
-				o, err := s.Manager.OverlayAll(context.Background())
+				o, err := s.Manager.OverlayAll(a.ctx())
 				if err != nil {
 					return err
 				}
@@ -348,14 +348,14 @@ func (a *App) guidanceCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			guidance.Enrich(context.Background(), results, ctx.RepoRoot, ctx.Project)
+			guidance.Enrich(a.ctx(), results, ctx.RepoRoot, ctx.Project)
 			if a.JSON {
 				return a.printJSON(results)
 			}
 			fmt.Print(guidance.FormatCompact(results))
 			if full {
 				for _, r := range results {
-					content, where, deleted, rerr := readFullDoc(storeRoot, mgr, r.Path)
+					content, where, deleted, rerr := readFullDoc(a.ctx(), storeRoot, mgr, r.Path)
 					if rerr != nil {
 						fmt.Printf("\n----- %s -----\n(unable to read: %v)\n", r.Path, rerr)
 						continue
@@ -378,7 +378,7 @@ func (a *App) guidanceCmd() *cobra.Command {
 
 // readFullDoc reads a guidance result from the explicit store or, for the
 // normal path, from the active changeset overlay.
-func readFullDoc(storeRoot string, mgr *changeset.Manager, docPath string) (content, where string, deleted bool, err error) {
+func readFullDoc(ctx context.Context, storeRoot string, mgr *changeset.Manager, docPath string) (content, where string, deleted bool, err error) {
 	if storeRoot != "" {
 		b, err := store.ReadFileUnder(storeRoot, docPath)
 		if err != nil {
@@ -390,7 +390,7 @@ func readFullDoc(storeRoot string, mgr *changeset.Manager, docPath string) (cont
 	if err != nil {
 		return "", "", false, fmt.Errorf("resolve area: %w", err)
 	}
-	content, where, state, err := mgr.ReadFileState(context.Background(), area, docPath)
+	content, where, state, err := mgr.ReadFileState(ctx, area, docPath)
 	if err != nil {
 		return "", "", false, err
 	}

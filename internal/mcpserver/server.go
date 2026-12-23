@@ -37,6 +37,17 @@ Use docs_change_sync to create/update a draft PR, docs_change_submit when the wo
 and docs_review_comments to address feedback. Agents can never merge, abandon or clean up changesets.
 If a shared PR already exists for the area, join it with docs_change_join instead of creating a duplicate.`
 
+// legacyProtocolVersions are the MCP protocol versions that use the legacy
+// initialize handshake and allow server-initiated roots requests. Newer
+// versions (2026-07-28 and later) are intentionally omitted until roots can be
+// requested through multi-round-trip input requests.
+var legacyProtocolVersions = []string{
+	"2025-11-25",
+	"2025-06-18",
+	"2025-03-26",
+	"2024-11-05",
+}
+
 type Options struct {
 	Cwd       string
 	Project   string
@@ -144,11 +155,11 @@ func NewServer(opts Options) (*mcp.Server, error) {
 		Description: "Git-backed project docs and guidance for coding agents",
 	}, &mcp.ServerOptions{
 		Instructions: serverInstructions,
-		// MCP roots are deprecated from protocol 2026-07-28 onward. Keep the
-		// 2025-11-25 protocol so roots remain available through the documented
-		// deprecation window; newer clients fall back to cwd when we migrate to
-		// multi-round-trip input requests.
-		SupportedProtocolVersions: []string{"2025-11-25"},
+		// MCP roots are deprecated from protocol 2026-07-28 onward, where
+		// server-initiated roots requests are forbidden. Negotiate every legacy
+		// version so older clients work, while newer clients fall back to the
+		// 2025-11-25 initialize handshake so roots remain available.
+		SupportedProtocolVersions: legacyProtocolVersions,
 		RootsListChangedHandler: func(ctx context.Context, req *mcp.RootsListChangedRequest) {
 			p.invalidateRoot(req.Session)
 		},
@@ -336,7 +347,7 @@ func registerContextTools(s *mcp.Server, p *provider) {
 	}
 	addTool(s, p, &mcp.Tool{
 		Name:        "docs_get_guidance",
-		Description: "Entry point for coding tasks. Returns ranked patterns, ADRs and standards with validated reference implementation paths, symbols, lines and signatures when available.",
+		Description: "Entry point for coding tasks. Returns ranked patterns, ADRs, standards and relevant docs (flows, runbooks, architecture) with validated reference implementation paths, symbols, lines and signatures when available.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in guidIn) (*mcp.CallToolResult, any, error) {
 		sess, err := p.session(ctx, req, in.Project)
 		if err != nil {
@@ -407,7 +418,7 @@ func registerContextTools(s *mcp.Server, p *provider) {
 	}
 	addTool(s, p, &mcp.Tool{
 		Name:        "docs_search",
-		Description: "Search with BM25 ranking, field weighting and snippets. Includes the active changeset overlay.",
+		Description: "Search with section-level BM25 ranking, metadata signals and snippets. Includes the active changeset overlay.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
 		sess, err := p.session(ctx, req, in.Project)
 		if err != nil {

@@ -7,8 +7,9 @@ description: >-
   flow, module, decision, or pattern; to address review on a docs PR; or when the
   companion CLI, MCP server, or docs store is mentioned. The docs live in one
   central Git store, not in the code repository, and every change becomes a pull
-  request a human merges. Requires a configured Repo Companion store; if none
-  exists, stop and say so.
+  request a human merges. Can install and connect Repo Companion when the CLI,
+  MCP server, or store is missing; asks before system-wide installs and before
+  initializing a store.
 license: Apache-2.0
 ---
 
@@ -21,27 +22,41 @@ read-only and a human merges.
 
 ## Before the first call
 
-Use the surface that is actually available:
+Use the surface that is actually available, and bootstrap what is missing:
 
 1. **MCP** — if tools named `docs_get_context` and `docs_get_guidance` are
    available (clients may namespace them, for example
    `mcp__companion__docs_get_context`), use them. They are the primary path:
    they enforce validation and support writes.
-2. **CLI** — otherwise run `command -v companion`. Add `--json` when you need to
-   parse output.
-3. **Neither** — stop and tell the user. Do not invent docs and do not write
-   documentation into the code repository.
+2. **CLI** — otherwise run `command -v companion`. If `companion` is missing,
+   follow `references/install.md` to install it (Homebrew, checksum-verified
+   release binary, `go install`, or build from a checkout). Prefer a user-local
+   install without `sudo`; ask the user before any system-wide install, `sudo`,
+   client configuration edit, or shell profile change. Verify with
+   `companion version`. Add `--json` when you need to parse CLI output.
+3. **Still unavailable** — if installation is not permitted or fails, stop and
+   tell the user what is missing and which command failed. Do not invent docs
+   and do not write documentation into the code repository.
 
-If MCP is missing but the CLI exists, reads work. Writes are weaker: prefer
-asking the user to connect `companion mcp`, and use the CLI fallback below only
-when they agree.
+If MCP is missing but the CLI works, use the CLI for reads and ask whether to
+connect `companion mcp` (see `references/install.md` for Claude Code, Cursor,
+and other clients). For non-MCP clients, offer the exports. Writes are weaker
+without MCP: use the CLI fallback below only when the user agrees.
 
 Then locate yourself:
 
+- Check the store with the available surface: attempt `docs_get_context` when
+  using MCP, or run `companion doctor` / `companion context` with the CLI. A
+  local store must exist before reads or writes work.
+- If the store is not initialized, ask the user for the docs-store Git remote
+  URL and permission, then run `companion init --remote <url>` as described in
+  `references/install.md`. Never invent a URL or run init silently. If the user
+  has no store, say so and stop; do not create docs elsewhere.
+- If GitHub authentication is missing, reads may still work, but PR steps need
+  `gh auth login` or `COMPANION_FORGE_TOKEN`. Ask the user to authenticate; do
+  not create or invent a token.
 - `docs_get_context` / `companion context` resolves the project, team, area, and
   languages, and reports missing required docs and open PRs.
-- If the store is not initialized, `companion init --remote …` is a human setup
-  decision. Ask; never run it silently.
 - If the mirror is more than a day old, `docs_pull` / `companion pull`.
 
 ## Choose the lane
@@ -131,5 +146,7 @@ the edit to the user.
 
 ## References
 
+- `references/install.md` — agent bootstrap: install and verify the CLI, connect
+  MCP or exports, initialize the store with the user's permission.
 - `references/workflows.md` — MCP/CLI call pairs and the changeset state machine.
 - `references/document-model.md` — areas, canonical paths, frontmatter, templates.

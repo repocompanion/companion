@@ -75,6 +75,18 @@ push, PR refresh, or PR creation. Nothing was lost. Fix the network/auth issue
 and run the same command again. With `--json`, the result remains valid JSON so
 scripts can inspect it.
 
+## Interrupted command / exit code 130
+
+Pressing Ctrl-C cancels the active Git or GitHub operation and prints
+`companion: interrupted`. Local commits already written to a changeset are
+kept.
+
+Git commands use a two-minute default deadline when the command did not set a
+shorter one. Output from a single Git command is capped (64 MiB stdout, 1 MiB
+stderr); exceeding it stops the command with an error instead of consuming
+unbounded memory. GitHub API calls time out after 30 seconds and reject
+response bodies larger than 16 MiB.
+
 ## A changeset is frozen
 
 `change submit` marks the PR ready and freezes the local changeset. To add more

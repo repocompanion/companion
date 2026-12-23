@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -57,7 +56,7 @@ func (a *App) editCmd() *cobra.Command {
 				if area == "" {
 					return err
 				}
-				c, err = s.Manager.Ensure(context.Background(), area)
+				c, err = s.Manager.Ensure(a.ctx(), area)
 			}
 			if err != nil {
 				return err
@@ -108,7 +107,7 @@ func (a *App) moveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			var c state.Change
 			var area string
 			if changesetID != "" {
@@ -209,11 +208,11 @@ func (a *App) newCmd() *cobra.Command {
 				return fmt.Errorf("%s already exists in main; use `companion edit`", rel)
 			}
 			if changesetID == "" {
-				if _, err := s.Manager.EnsureNamed(context.Background(), area, title); err != nil {
+				if _, err := s.Manager.EnsureNamed(a.ctx(), area, title); err != nil {
 					return err
 				}
 			}
-			c, _, err := s.Manager.WriteFile(context.Background(), area, rel, content, "", "cli")
+			c, _, err := s.Manager.WriteFile(a.ctx(), area, rel, content, "", "cli")
 			if err != nil {
 				return err
 			}
@@ -288,11 +287,11 @@ func (a *App) adrNewCmd() *cobra.Command {
 				return fmt.Errorf("generated ADR is invalid: %s", problems[0].Message)
 			}
 			if changesetID == "" {
-				if _, err := s.Manager.EnsureNamed(context.Background(), area, "ADR: "+title); err != nil {
+				if _, err := s.Manager.EnsureNamed(a.ctx(), area, "ADR: "+title); err != nil {
 					return err
 				}
 			}
-			c, _, err := s.Manager.WriteFile(context.Background(), area, rel, content, "", "cli")
+			c, _, err := s.Manager.WriteFile(a.ctx(), area, rel, content, "", "cli")
 			if err != nil {
 				return err
 			}
@@ -329,7 +328,7 @@ func (a *App) restoreCmd() *cobra.Command {
 			}
 			rev := args[1]
 			if v, err := strconv.Atoi(strings.TrimPrefix(strings.ToLower(rev), "v")); err == nil {
-				revs, err := s.Runtime.Store.Log(context.Background(), rel, false)
+				revs, err := s.Runtime.Store.Log(a.ctx(), rel, false)
 				if err != nil {
 					return err
 				}
@@ -345,7 +344,7 @@ func (a *App) restoreCmd() *cobra.Command {
 					return fmt.Errorf("version %d of %s not found", v, rel)
 				}
 			}
-			content, err := s.Runtime.Store.ReadAtRev(context.Background(), rel, rev)
+			content, err := s.Runtime.Store.ReadAtRev(a.ctx(), rel, rev)
 			if err != nil {
 				return err
 			}
@@ -356,18 +355,18 @@ func (a *App) restoreCmd() *cobra.Command {
 			if area == "" {
 				return err
 			}
-			c, err := s.Manager.Ensure(context.Background(), area)
+			c, err := s.Manager.Ensure(a.ctx(), area)
 			if err != nil {
 				return err
 			}
 			base := ""
 			if _, err := os.Stat(filepath.Join(c.Path, filepath.FromSlash(rel))); err == nil {
-				base, err = s.Manager.HashFile(context.Background(), c, rel)
+				base, err = s.Manager.HashFile(a.ctx(), c, rel)
 				if err != nil {
 					return err
 				}
 			}
-			c, _, err = s.Manager.WriteFile(context.Background(), area, rel, content, base, "cli")
+			c, _, err = s.Manager.WriteFile(a.ctx(), area, rel, content, base, "cli")
 			if err != nil {
 				return err
 			}

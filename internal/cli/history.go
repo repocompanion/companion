@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"fmt"
 	"strings"
 
@@ -28,7 +27,7 @@ func (a *App) logCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			var revs []store.Revision
 			if wip {
 				area, err := changeset.AreaForPath(rel)
@@ -115,7 +114,7 @@ func (a *App) diffCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			var out string
 			if pr > 0 {
 				out, err = s.Runtime.Store.DiffPR(ctx, rel, pr)
@@ -175,7 +174,7 @@ func (a *App) blameCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			out, err := s.Runtime.Store.Blame(context.Background(), rel)
+			out, err := s.Runtime.Store.Blame(a.ctx(), rel)
 			if err != nil {
 				return err
 			}

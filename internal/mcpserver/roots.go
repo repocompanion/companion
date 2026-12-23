@@ -12,6 +12,11 @@ import (
 	"github.com/repocompanion/companion/internal/gitx"
 )
 
+// rootsRequestTimeout bounds a roots/list request for clients that advertise
+// the capability but do not answer. It is a variable so tests can keep the
+// timeout case fast.
+var rootsRequestTimeout = 3 * time.Second
+
 // rootFor returns the first usable MCP root for a session. Roots are
 // deprecated by the MCP specification but remain supported as a fallback
 // discovery mechanism; explicit project/config values still win.
@@ -53,7 +58,7 @@ func discoverRoot(ctx context.Context, session *mcp.ServerSession) string {
 	if !clientSupportsRoots(session) {
 		return ""
 	}
-	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, rootsRequestTimeout)
 	defer cancel()
 	res, err := session.ListRoots(ctx, nil)
 	if err != nil || res == nil {

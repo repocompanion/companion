@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -35,7 +34,7 @@ destinations, and --apply to create a changeset and open/update a draft PR.`,
 			if err != nil {
 				return err
 			}
-			ctx := context.Background()
+			ctx := a.ctx()
 			targetArea := strings.Trim(area, "/")
 			if targetArea == "" {
 				targetArea = s.Context.ProjectArea()

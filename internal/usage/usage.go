@@ -120,6 +120,9 @@ func (s *Store) lock() (func() error, error) {
 	defer cancel()
 	ok, err := l.TryLockContext(ctx, 10*time.Millisecond)
 	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			err = errors.New("usage: timed out waiting for lock")
+		}
 		return nil, errors.Join(err, f.Close())
 	}
 	if !ok {
@@ -170,6 +173,12 @@ func (s *Store) Append(e Event) (err error) {
 	b = append(b, '\n')
 	if err := os.MkdirAll(s.home, 0o700); err != nil {
 		return err
+	}
+	if runtime.GOOS != "windows" {
+		// MkdirAll does not tighten a directory that already exists.
+		if err := os.Chmod(s.home, 0o700); err != nil {
+			return fmt.Errorf("usage: secure home: %w", err)
+		}
 	}
 	unlock, err := s.lock()
 	if err != nil {

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"sort"
 	"strings"
-	"unicode"
 
 	"github.com/repocompanion/companion/internal/codeindex"
 	"github.com/repocompanion/companion/internal/config"
@@ -23,6 +22,8 @@ type Result struct {
 	Scope          string                `json:"scope"`
 	Score          float64               `json:"score"`
 	Snippet        string                `json:"snippet,omitempty"`
+	Line           int                   `json:"line,omitempty"`
+	Section        string                `json:"section,omitempty"`
 	MatchedTerms   []string              `json:"matched_terms,omitempty"`
 	Why            string                `json:"why,omitempty"`
 	Topics         []string              `json:"topics,omitempty"`
@@ -63,17 +64,10 @@ type candidate struct {
 	scopeRank    int
 	score        float64
 	snippet      string
+	line         int
+	section      string
 	matchedTerms []string
 	why          string
-}
-
-var stopwords = map[string]bool{
-	"a": true, "an": true, "and": true, "are": true, "as": true, "at": true,
-	"be": true, "by": true, "for": true, "from": true, "how": true, "in": true,
-	"is": true, "it": true, "of": true, "on": true, "or": true, "our": true,
-	"that": true, "the": true, "this": true, "to": true, "we": true, "with": true,
-	"implement": true, "implementing": true, "add": true, "new": true, "use": true,
-	"using": true, "write": true, "create": true,
 }
 
 // Lookup returns ranked guidance for task. maxResults <= 0 means 5.
@@ -94,7 +88,6 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 	if maxResults > 20 {
 		maxResults = 20
 	}
-	tokens := tokenize(task)
 	lang := strings.ToLower(strings.TrimSpace(language))
 	if lang == "" && ctx != nil && len(ctx.Languages) > 0 {
 		lang = ctx.Languages[0]
@@ -106,19 +99,16 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 		if d == nil {
 			continue
 		}
-		if d.Frontmatter.Kind != "pattern" && d.Frontmatter.Kind != "adr" && d.Frontmatter.Kind != "standard" {
-			continue
-		}
 		sc, ok := scopeForPath(d.Path, scopes)
 		if !ok {
 			continue
 		}
-		score := scoreDoc(d, tokens, lang)
-		candidates = append(candidates, candidate{doc: d, scope: sc.path, scopeRank: sc.rank, score: float64(score)})
+		candidates = append(candidates, candidate{doc: d, scope: sc.path, scopeRank: sc.rank})
 	}
 
-	// Build one BM25 index across the candidate set. The ranking is field
-	// weighted; language and status adjustments are applied below.
+	// Build one hybrid index across the scoped documents. Guidance now covers
+	// all document kinds so flows, runbooks, READMEs and architecture docs are
+	// discoverable alongside patterns, ADRs and standards.
 	scoreDocs := make([]*store.Doc, 0, len(candidates))
 	for _, c := range candidates {
 		scoreDocs = append(scoreDocs, c.doc)
@@ -131,14 +121,18 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 	}
 	for i := range candidates {
 		c := &candidates[i]
-		if r, ok := scoreByPath[c.doc.Path]; ok {
-			c.score = r.Score
-			c.snippet = r.Snippet
-			c.matchedTerms = r.MatchedTerms
-			c.why = r.Why
-		} else {
-			c.score = float64(scoreDoc(c.doc, tokens, lang))
+		r, ok := scoreByPath[c.doc.Path]
+		if !ok || r.Score <= 0 {
+			continue
 		}
+		c.score = r.Score
+		c.snippet = r.Snippet
+		c.line = r.Line
+		c.section = r.Section
+		c.matchedTerms = r.MatchedTerms
+		c.why = r.Why
+
+		var signals []string
 		if lang != "" && len(c.doc.Frontmatter.Languages) > 0 {
 			match := false
 			for _, l := range c.doc.Frontmatter.Languages {
@@ -149,15 +143,34 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 			}
 			if match {
 				c.score += 2
+				signals = append(signals, "language "+lang)
 			} else {
 				c.score -= 1
+				signals = append(signals, "language "+lang+" mismatch")
 			}
 		}
 		switch c.doc.Frontmatter.Status {
 		case "approved":
 			c.score += 0.5
+			signals = append(signals, "status approved")
 		case "proposed":
 			c.score += 0.2
+			signals = append(signals, "status proposed")
+		}
+		switch c.scopeRank {
+		case 0:
+			c.score += 0.6
+			signals = append(signals, "scope project")
+		case 1:
+			c.score += 0.3
+			signals = append(signals, "scope team")
+		}
+		if len(signals) > 0 {
+			if c.why == "" {
+				c.why = "guidance: " + strings.Join(signals, ", ")
+			} else {
+				c.why += "; guidance: " + strings.Join(signals, ", ")
+			}
 		}
 		if c.snippet == "" {
 			c.snippet = c.doc.Frontmatter.Title
@@ -176,6 +189,9 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 	// De-duplicate by stable ID. The narrower scope wins.
 	best := map[string]candidate{}
 	for _, c := range candidates {
+		if c.score <= 0 {
+			continue
+		}
 		id := c.doc.Frontmatter.ID
 		if id == "" {
 			id = c.doc.Path
@@ -186,12 +202,14 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 		}
 	}
 	var filtered []candidate
+	var deprecated []candidate
 	for id, c := range best {
 		if overridden[id] {
 			continue
 		}
 		f := c.doc.Frontmatter
 		if f.Status == "deprecated" || f.Status == "superseded" {
+			deprecated = append(deprecated, c)
 			continue
 		}
 		filtered = append(filtered, c)
@@ -209,14 +227,14 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 
 	// If nothing live matched, surface deprecated docs with their redirect so
 	// the agent gets a useful answer instead of silence.
-	includeDeprecated := len(filtered) == 0
-	if includeDeprecated {
-		for _, c := range candidates {
-			if c.doc.Frontmatter.Status == "deprecated" || c.doc.Frontmatter.Status == "superseded" {
-				filtered = append(filtered, c)
+	if len(filtered) == 0 {
+		filtered = deprecated
+		sort.SliceStable(filtered, func(i, j int) bool {
+			if filtered[i].score != filtered[j].score {
+				return filtered[i].score > filtered[j].score
 			}
-		}
-		sort.SliceStable(filtered, func(i, j int) bool { return filtered[i].score > filtered[j].score })
+			return filtered[i].doc.Path < filtered[j].doc.Path
+		})
 	}
 
 	var out []Result
@@ -234,6 +252,8 @@ func LookupDocs(docs []*store.Doc, ctx *config.Context, task, language string, m
 			Scope:          c.scope,
 			Score:          c.score,
 			Snippet:        c.snippet,
+			Line:           c.line,
+			Section:        c.section,
 			MatchedTerms:   c.matchedTerms,
 			Why:            c.why,
 			Topics:         f.Topics,
@@ -353,41 +373,6 @@ func applyCodeContext(results []Result, byPath map[string]int, validated []codei
 			}
 		}
 	}
-}
-
-func scoreDoc(d *store.Doc, tokens []string, language string) int {
-	f := d.Frontmatter
-	score := 0
-	title := strings.ToLower(f.Title + " " + f.ID)
-	topics := strings.ToLower(strings.Join(f.Topics, " "))
-	body := strings.ToLower(d.Body)
-	for _, t := range tokens {
-		if strings.Contains(topics, t) {
-			score += 6
-		}
-		if strings.Contains(title, t) {
-			score += 4
-		}
-		if strings.Contains(body, t) {
-			score += 1
-		}
-	}
-	return score
-}
-
-func tokenize(s string) []string {
-	seen := map[string]bool{}
-	var out []string
-	for _, word := range strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
-	}) {
-		if len(word) < 2 || stopwords[word] || seen[word] {
-			continue
-		}
-		seen[word] = true
-		out = append(out, word)
-	}
-	return out
 }
 
 func pathBase(p string) string {

@@ -23,6 +23,8 @@ var (
 	skillToolName   = regexp.MustCompile(`\bdocs_[a-z_]+\b`)
 	skillMCPTool    = regexp.MustCompile(`Name:\s*"(docs_[a-z_]+)"`)
 	skillCommandRE  = regexp.MustCompile(`^[a-z][a-z0-9-]*$`)
+	// Skill guidance must not hand agents a download piped into a shell.
+	skillDownloadPipeRE = regexp.MustCompile(`(?i)\b(?:curl|wget)\b[^\n|]*\|\s*(?:sh|bash|zsh|pwsh|powershell)\b`)
 )
 
 type skillFrontmatter struct {
@@ -127,6 +129,7 @@ func TestSkillFrontmatterAndLayout(t *testing.T) {
 	}
 
 	for _, rel := range []string{
+		"references/install.md",
 		"references/workflows.md",
 		"references/document-model.md",
 	} {
@@ -162,6 +165,9 @@ func TestSkillReferencesRealSurfaces(t *testing.T) {
 			if !tools[name] {
 				t.Errorf("%s: references MCP tool %q, which is not registered", filepath.Base(path), name)
 			}
+		}
+		if m := skillDownloadPipeRE.FindString(text); m != "" {
+			t.Errorf("%s: pipes a download into a shell: %q", filepath.Base(path), m)
 		}
 	}
 }

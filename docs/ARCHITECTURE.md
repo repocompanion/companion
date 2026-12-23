@@ -33,8 +33,9 @@ flowchart LR
 2. `changeset.Manager.Overlay` combines the read-only `main` mirror with the
    active changeset worktree. Pending documents are visible with a `source` and
    `state`; deleted documents are tombstoned.
-3. `internal/guidance` ranks patterns, ADRs, and standards; `internal/search`
-   provides local BM25 search; `internal/export` renders the same overlay for
+3. `internal/guidance` ranks patterns, ADRs, standards, flows, runbooks, and
+   project docs; `internal/search` provides section-level hybrid BM25 search
+   with metadata signals; `internal/export` renders the same overlay for
    non-MCP agents.
 4. `internal/codeindex` validates `reference_impls` paths and, where a provider
    exists, symbols. Go uses the native provider; other languages may use ctags;
@@ -70,6 +71,11 @@ PR status, review comments, or a PR-specific read.
   private file modes.
 - **Concurrency:** per-area file locks serialize Git work; `state.json` has its
   own cross-process lock and is rebuildable.
+- **Bounded Git execution:** Git commands get a default two-minute deadline,
+  capped stdout/stderr, and non-interactive cancellation kills the whole Git
+  process group. Ctrl-C cancels active work and exits with status `130`.
+- **Bounded GitHub calls:** REST and GraphQL clients use a 30-second timeout and
+  cap response bodies at 16 MiB.
 - **Local usage:** a separate, private append-only journal records completed MCP
   tool executions. Its cross-process lock is independent of changeset state;
   recording failures never change tool results. History is best effort and
@@ -91,7 +97,8 @@ PR status, review comments, or a PR-specific read.
 | `internal/docrules` | Canonical layout and frontmatter validation |
 | `internal/lint` | Structural lint, links, metadata, likely secrets |
 | `internal/guidance` | Task-based ranking and code context attachment |
-| `internal/search` | Dependency-free BM25 index |
+| `internal/search` | Dependency-free section-level hybrid BM25 index |
+| `internal/retrievaleval` | Fixture retrieval evaluation harness (recall@5, MRR) |
 | `internal/codeindex` | Go, ctags, and fallback reference validation |
 | `internal/importdocs` | Legacy Markdown tree classification and migration report |
 | `internal/export` | Managed AGENTS.md, llms.txt, and JSON/Markdown bundles |
@@ -112,7 +119,7 @@ PR status, review comments, or a PR-specific read.
 ├── locks/                     # per-area locks
 ├── state.json                 # rebuildable changeset cache
 ├── usage.jsonl                # local-only MCP usage history, not a cache
-└── usage.jsonl.lock            # usage journal cross-process lock
+└── usage.jsonl.lock           # usage journal cross-process lock
 ```
 
 User configuration lives at `~/.config/companion/config.yaml` on Unix-like

@@ -8,14 +8,34 @@ package gitx
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
+	"sync"
+	"time"
+	"unicode"
 )
+
+const (
+	maxGitStdoutBytes = 64 << 20
+	maxGitStderrBytes = 1 << 20
+	gitWaitDelay      = 5 * time.Second
+)
+
+// ErrOutputLimit is returned when a git command writes more than the allowed
+// amount of stdout or stderr. The process is stopped instead of buffering
+// unbounded output in memory.
+var ErrOutputLimit = errors.New("output limit exceeded")
+
+// defaultGitTimeout bounds a git command whose caller did not provide a
+// deadline. It is a variable so tests can use a short deadline.
+var defaultGitTimeout = 2 * time.Minute
 
 // CommandError carries the command and its stderr for useful error messages.
 type CommandError struct {
@@ -26,7 +46,12 @@ type CommandError struct {
 
 func (e *CommandError) Error() string {
 	msg := strings.TrimSpace(e.Stderr)
-	if msg == "" {
+	switch {
+	case errors.Is(e.Err, context.Canceled),
+		errors.Is(e.Err, context.DeadlineExceeded),
+		errors.Is(e.Err, ErrOutputLimit):
+		msg = e.Err.Error()
+	case msg == "":
 		msg = e.Err.Error()
 	}
 	return fmt.Sprintf("git %s: %s", RedactRemote(strings.Join(e.Args, " ")), RedactRemote(msg))
@@ -42,33 +67,110 @@ func Run(ctx context.Context, dir string, args ...string) (string, error) {
 
 // RunRaw executes git in dir and returns stdout without trimming.
 func RunRaw(ctx context.Context, dir string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
-	if dir != "" {
-		cmd.Dir = dir
-	}
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return stdout.String(), &CommandError{Args: args, Stderr: stderr.String(), Err: err}
-	}
-	return stdout.String(), nil
+	return run(ctx, dir, nil, maxGitStdoutBytes, maxGitStderrBytes, args...)
 }
 
 // RunInput executes git with stdin.
 func RunInput(ctx context.Context, dir string, input []byte, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, "git", args...)
+	return run(ctx, dir, input, maxGitStdoutBytes, maxGitStderrBytes, args...)
+}
+
+func run(ctx context.Context, dir string, input []byte, maxStdout, maxStderr int64, args ...string) (string, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if _, ok := ctx.Deadline(); !ok && defaultGitTimeout > 0 {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, defaultGitTimeout)
+		defer cancel()
+	}
+	runCtx, cancelRun := context.WithCancel(ctx)
+	defer cancelRun()
+
+	cmd := exec.CommandContext(runCtx, "git", args...)
 	if dir != "" {
 		cmd.Dir = dir
 	}
-	cmd.Stdin = bytes.NewReader(input)
-	var stdout, stderr bytes.Buffer
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-	if err := cmd.Run(); err != nil {
-		return stdout.String(), &CommandError{Args: args, Stderr: stderr.String(), Err: err}
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
+	stdout := newCappedBuffer("stdout", maxStdout, cancelRun)
+	stderr := newCappedBuffer("stderr", maxStderr, cancelRun)
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+	configureCommand(cmd)
+
+	runErr := cmd.Run()
+	if stdout.Exceeded() {
+		return stdout.String(), &CommandError{Args: args, Err: stdout.LimitError()}
+	}
+	if stderr.Exceeded() {
+		return stdout.String(), &CommandError{Args: args, Err: stderr.LimitError()}
+	}
+	if runErr != nil {
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return stdout.String(), &CommandError{Args: args, Stderr: stderr.String(), Err: ctxErr}
+		}
+		return stdout.String(), &CommandError{Args: args, Stderr: stderr.String(), Err: runErr}
 	}
 	return stdout.String(), nil
+}
+
+// cappedBuffer keeps at most limit bytes and cancels the command when more
+// output arrives, so a chatty or hung git process cannot grow memory forever.
+type cappedBuffer struct {
+	mu       sync.Mutex
+	buf      bytes.Buffer
+	stream   string
+	limit    int64
+	exceeded bool
+	cancel   func()
+	once     sync.Once
+}
+
+func newCappedBuffer(stream string, limit int64, cancel func()) *cappedBuffer {
+	return &cappedBuffer{stream: stream, limit: limit, cancel: cancel}
+}
+
+func (b *cappedBuffer) Write(p []byte) (int, error) {
+	b.mu.Lock()
+	if b.exceeded {
+		b.mu.Unlock()
+		return 0, b.LimitError()
+	}
+	remaining := b.limit - int64(b.buf.Len())
+	if int64(len(p)) <= remaining {
+		n, err := b.buf.Write(p)
+		b.mu.Unlock()
+		return n, err
+	}
+	if remaining > 0 {
+		_, _ = b.buf.Write(p[:remaining])
+	}
+	b.exceeded = true
+	b.mu.Unlock()
+	b.once.Do(func() {
+		if b.cancel != nil {
+			b.cancel()
+		}
+	})
+	return 0, b.LimitError()
+}
+
+func (b *cappedBuffer) Exceeded() bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.exceeded
+}
+
+func (b *cappedBuffer) String() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.buf.String()
+}
+
+func (b *cappedBuffer) LimitError() error {
+	return fmt.Errorf("%w: %s exceeds %d bytes", ErrOutputLimit, b.stream, b.limit)
 }
 
 // Detected is best-effort information found in the current code repository.
@@ -155,6 +257,9 @@ func SplitRemote(remote string) (host, owner, repo string, err error) {
 		return "", "", "", fmt.Errorf("not a hosted git remote: %s", RedactRemote(remote))
 	}
 
+	if !validRemoteHost(host) {
+		return "", "", "", fmt.Errorf("remote must be host/owner/repo, got %s", RedactRemote(remote))
+	}
 	pathPart = strings.Trim(pathPart, "/")
 	pathPart = strings.TrimSuffix(pathPart, ".git")
 	parts := strings.Split(pathPart, "/")
@@ -162,6 +267,18 @@ func SplitRemote(remote string) (host, owner, repo string, err error) {
 		return "", "", "", fmt.Errorf("remote must be host/owner/repo, got %s", RedactRemote(remote))
 	}
 	return strings.ToLower(host), parts[0], parts[1], nil
+}
+
+func validRemoteHost(host string) bool {
+	if host == "" || len(host) > 253 || host == "." || host == ".." || strings.HasPrefix(host, "-") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return true
+	}
+	return strings.IndexFunc(host, func(r rune) bool {
+		return unicode.IsControl(r) || unicode.IsSpace(r) || r == '/' || r == '\\' || r == '@' || r == ':'
+	}) < 0
 }
 
 func validRepoPart(p string) bool {
@@ -195,13 +312,18 @@ func SplitGitHubRemote(remote string) (owner, repo string, err error) {
 	return owner, repo, nil
 }
 
-var urlUserInfo = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^/\s@]+@`)
+var (
+	urlUserInfo  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.-]*://)[^/\s?#]+@`)
+	bareUserInfo = regexp.MustCompile(`([^\\\s/@:]+:)[^\\\s/]*@`)
+)
 
-// RedactRemote removes credentials from a URL or command line. It is used on
-// error text and display paths so a token embedded in a remote URL never lands
-// in logs or diagnostic output.
+// RedactRemote removes credentials from a URL or command line, including
+// malformed URLs and scp-like forms that carry "user:secret@". It is used on
+// error text and display paths so a token embedded in a remote never lands in
+// logs or diagnostic output.
 func RedactRemote(s string) string {
-	return urlUserInfo.ReplaceAllString(s, "${1}***@")
+	s = urlUserInfo.ReplaceAllString(s, "${1}***@")
+	return bareUserInfo.ReplaceAllString(s, "***@")
 }
 
 var (

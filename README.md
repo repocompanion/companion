@@ -15,7 +15,7 @@ this task?”* and find the relevant docs without guessing paths. It can then
 propose documentation changes through the same reviewed PR workflow humans use.
 Agents never merge.
 
-> **Status: v0.2, pre-1.0.** The core workflow is usable, but interfaces may
+> **Status: v0.3, pre-1.0.** The core workflow is usable, but interfaces may
 > still change between minor releases. See [VERSIONING.md](VERSIONING.md) and
 > the [roadmap](ROADMAP.md).
 
@@ -77,7 +77,7 @@ go install github.com/repocompanion/companion/cmd/companion@latest
 companion version
 ```
 
-Go 1.27.3 or newer is required. `companion version` reports the module version
+Go 1.27.5 or newer is required. `companion version` reports the module version
 for `go install` builds and the release version for downloaded archives.
 
 ### Build from source
@@ -87,6 +87,7 @@ git clone https://github.com/repocompanion/companion.git
 cd companion
 make build        # ./companion
 make test
+make verify       # gofmt check, go vet, go test, and build (same checks as CI)
 ```
 
 Optional tooling: **Universal Ctags** adds non-Go symbol indexing. Go code works
@@ -134,8 +135,9 @@ companion doctor --strict
 ```
 
 `companion context` shows the resolved project, team, languages, and the source
-of each value. `companion guidance` ranks patterns, ADRs, and standards and
-attaches validated `reference_impls` where the code repository is available.
+of each value. `companion guidance` ranks patterns, ADRs, standards, flows,
+runbooks, and project docs, and attaches validated `reference_impls` where the
+code repository is available.
 
 `context` and `guidance` accept `--store <dir>` to read a checked-out store
 instead of the local mirror. That path is read-only, skips the user config and
@@ -205,7 +207,13 @@ companion export context --format markdown --output context.md
 
 The repository also ships an [Agent Skill](https://agentskills.io) for clients
 that load `SKILL.md`. It teaches the agent when to ask for guidance and how the
-changeset workflow fits together, and it works alongside MCP. Install it with:
+changeset workflow fits together, and it works alongside MCP. The skill can
+bootstrap a missing setup: it detects the platform, installs `companion`
+(Homebrew, checksum-verified release binary, `go install`, or a local build),
+verifies it with `companion version` and `companion doctor --strict`, connects
+MCP or the exports, and asks for the docs-store remote and permission before
+running `companion init`. It asks before system-wide installs or `sudo`. Install
+the skill with:
 
 ```bash
 # Current project
@@ -227,10 +235,13 @@ skill provides the procedure.
   overlay so pending additions, edits, and deletions are visible.
 - **Explicit changesets**: a branch, a worktree, and a draft PR. No background
   sync, polling, or auto-push.
-- **Guidance for agents**: task-based ranking across patterns, ADRs, and
-  standards, with project → team → org precedence and explicit overrides.
-- **Local BM25 search** with field weighting, snippets, line numbers, and
-  matched terms.
+- **Guidance for agents**: task-based ranking across patterns, ADRs, standards,
+  flows, runbooks, and project docs, with project → team → org precedence and
+  explicit overrides.
+- **Local hybrid lexical search**: section-level BM25 by heading, field and
+  metadata weighting, camelCase/path tokenization, light stemming, bounded
+  trigram typo fallback, snippets, file-relative line numbers, matched terms,
+  and an optional `section` field. It runs offline and does not use embeddings.
 - **Bounded context** for agents, with pagination and visible warnings when open
   PRs cannot be checked.
 - **Code references** in document frontmatter, validated against the current
@@ -280,6 +291,8 @@ paths, and safety boundaries.
 
 ## Documentation
 
+- [Workflow setup](docs/SETUP.md) — set up Companion for a developer working
+  with coding agents, or as the docs layer in an AI factory.
 - [Store setup](docs/STORE.md) — repository layout, branch protection,
   CODEOWNERS, registry, and docs CI.
 - [Architecture](docs/ARCHITECTURE.md) — packages, data flow, storage layout.
@@ -303,7 +316,7 @@ paths, and safety boundaries.
 | `companion ls [DIR] [--pending]` | List docs, optionally with active changeset state |
 | `companion cat <doc> [--rev R] [--pr N]` | Print a document from main, a revision, or a PR |
 | `companion search <query> [--all]` | Search the active overlay |
-| `companion guidance "<task>" [--store DIR] [--lang go]` | Ranked patterns, ADRs, and standards with code context |
+| `companion guidance "<task>" [--store DIR] [--lang go]` | Ranked guidance and relevant docs with code context |
 | `companion change` (`start`, `sync`, `submit`, `reopen`, `rebase`, `cleanup`, `abandon`, `join`, `adopt`) | Manage the changeset lifecycle |
 | `companion new <doc> --template ...` | Create a document from a canonical template |
 | `companion adr new "<title>"` | Create a date-stamped ADR |
@@ -346,15 +359,19 @@ indicator, never prompts, arguments, responses, or repository paths. Reporting
 does not need an initialized store, Git, GitHub authentication, or network access.
 Recording is best effort, not an audit log: interrupted calls and recording
 failures can leave gaps, recent writes can be lost on a system crash, and the
-history grows with use. Recording failures warn on stderr without changing tool
-results. To remove history, stop the MCP clients and delete only `usage.jsonl`;
-do not remove the whole state directory or an active lock file.
+history grows with use. Recording failures warn once per server process on
+stderr without changing tool results. To remove history, stop the MCP clients
+and delete only `usage.jsonl`; do not remove the whole state directory or an
+active lock file.
 
 ## MCP tools
 
 Read: `docs_get_context`, `docs_get_guidance`, `docs_list`, `docs_search`,
 `docs_read`, `docs_history`, `docs_diff`, `docs_pull`,
 `docs_validate_code_refs`, `docs_stale`, `docs_code_map`, `docs_code_find`.
+`docs_search` and `docs_get_guidance` results include `matched_terms` and `why`
+ranking explanations, and an additive `section` field naming the best matching
+heading when one is available.
 
 Changes: `docs_change_start`, `docs_change_join`, `docs_write`, `docs_patch`,
 `docs_move`, `docs_delete`, `docs_record_decision`, `docs_propose_pattern`,
@@ -366,6 +383,28 @@ Changes: `docs_change_start`, `docs_change_join`, `docs_write`, `docs_patch`,
 `docs_delete` and edits to existing files require `base_rev`. Security-sensitive
 user configuration cannot be changed through MCP. There is no merge, abandon, or
 cleanup tool: a human merges the PR.
+
+### Protocol compatibility
+
+The stdio server negotiates MCP protocol `2024-11-05`, `2025-03-26`,
+`2025-06-18`, and `2025-11-25` on the client's own version. Clients that speak
+only the newer `2026-07-28` stateless handshake fall back to the `2025-11-25`
+initialize handshake, so existing clients keep working while MCP roots remain
+available.
+
+Roots are optional. When a client advertises the `roots` capability, companion
+asks for its roots with a three-second timeout; when roots are not advertised,
+unavailable, or the request times out, the server resolves context from the
+process working directory. An explicit `project` argument or configuration
+still takes precedence for project identity.
+
+Tool inputs use strict JSON schemas: unknown arguments and wrong types are
+rejected with a tool error, while unknown tools, unknown prompts, bad list
+cursors, and missing or invalid resources return JSON-RPC `invalid params`
+(`-32602`). Tools advertise read-only, destructive, idempotent, and open-world
+annotations. Resources are exposed as two URI templates,
+`companion://docs/{+path}` and `companion://templates/{kind}`; clients that do
+not implement resource templates can use the tools and prompts directly.
 
 ## Safety model
 
@@ -388,8 +427,11 @@ cleanup tool: a human merges the PR.
 - **GitHub only** for the PR workflow; GitLab is not implemented.
 - **One central store**; project docs are not stored in service repositories.
 - **No web UI, live co-editing, semantic/vector search, or background daemon.**
-- **MCP roots** are supported on protocol `2025-11-25`. Newer clients that do not
-  provide roots fall back to the process working directory.
+- **MCP protocol** support covers legacy versions `2024-11-05` through
+  `2025-11-25`. The `2026-07-28` stateless protocol is not advertised yet
+  because it replaces server-initiated roots requests; newer clients negotiate
+  `2025-11-25`. Clients without roots, or whose roots request times out, fall
+  back to the process working directory.
 - **Agents can never merge.** Branch protection remains the source of truth.
 - **Code references** are strongest for Go. Non-Go symbols use optional
   Universal Ctags; without it they are reported as unverified. Cross-repo symbol

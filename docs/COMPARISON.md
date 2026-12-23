@@ -26,7 +26,8 @@ to find them.
 - You need a rich web editor, databases, or live co-editing.
 - You cannot use GitHub for the documentation workflow.
 - You want a fully managed cloud service; companion is local-first by design.
-- You need semantic/vector search today; current search is local BM25.
+- You need semantic/vector search today; current search is local, section-level
+  hybrid BM25 without embeddings or network calls.
 - You expect an agent to merge its own documentation changes.
 
 ## Migration

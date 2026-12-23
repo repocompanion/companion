@@ -1,0 +1,118 @@
+[
+  {
+    "id": "morphology-consume-queues",
+    "query": "consume queues with retries",
+    "language": "go",
+    "expected": ["org/patterns/sqs-consumer.md"],
+    "notes": "Plural and verb inflection: consume/consumer, queues/queue, retries/retry."
+  },
+  {
+    "id": "camel-case-symbol",
+    "query": "deadLetterQueue ConsumerRun",
+    "language": "go",
+    "expected": ["org/patterns/sqs-consumer.md"],
+    "notes": "camelCase splitting for topic and reference symbol (Consumer.Run)."
+  },
+  {
+    "id": "section-trace-context",
+    "query": "trace context propagation across services",
+    "expected": ["org/standards/observability.md"],
+    "notes": "Section-level matching in a long document competing with a short doc."
+  },
+  {
+    "id": "section-trace-retries",
+    "query": "how do we trace retries across services",
+    "expected": ["org/standards/observability.md"]
+  },
+  {
+    "id": "typo-observability",
+    "query": "set up observabilty for our service",
+    "expected": ["org/standards/observability.md"],
+    "notes": "Trigram fallback for a typo in a long term."
+  },
+  {
+    "id": "typo-idempotency-charges",
+    "query": "implement idempotancy for charges",
+    "language": "go",
+    "expected": ["teams/payments/standards/payment-idempotency.md"],
+    "notes": "Trigram fallback plus plural normalization; team-scope standard."
+  },
+  {
+    "id": "plural-schema-migrations",
+    "query": "change data schema safely with migrations",
+    "expected": ["org/standards/database-migrations.md"]
+  },
+  {
+    "id": "flow-refund",
+    "query": "refund reversal failed payment",
+    "language": "go",
+    "expected": ["projects/acme/api/flows/refund.md"],
+    "notes": "Guidance must include flows, not only patterns/ADRs/standards."
+  },
+  {
+    "id": "runbook-rollback",
+    "query": "rolling back a bad release",
+    "language": "go",
+    "expected": ["projects/acme/api/runbooks/rollback-deploy.md"],
+    "notes": "Guidance must include runbooks and normalize verb inflection."
+  },
+  {
+    "id": "architecture-components",
+    "query": "payments api architecture components dependencies",
+    "language": "go",
+    "expected": ["projects/acme/api/architecture.md"],
+    "notes": "Project architecture doc is kind project-doc."
+  },
+  {
+    "id": "readme-overview",
+    "query": "payments api overview",
+    "language": "go",
+    "expected": ["projects/acme/api/README.md"],
+    "notes": "Project README is kind project-doc."
+  },
+  {
+    "id": "outbox-relay",
+    "query": "postgres outbox relay events",
+    "language": "go",
+    "expected": ["org/patterns/transactional-outbox.md"]
+  },
+  {
+    "id": "adr-async-jobs",
+    "query": "use sqs for asynchronous jobs",
+    "language": "go",
+    "expected": ["org/adr/2026-03-10-use-sqs-for-async-jobs.md"]
+  },
+  {
+    "id": "http-client-retries",
+    "query": "http client timeout and retry",
+    "language": "go",
+    "expected": ["org/patterns/http-client.md"]
+  },
+  {
+    "id": "api-versioning",
+    "query": "api versioning deprecation policy",
+    "expected": ["org/standards/api-versioning.md"]
+  },
+  {
+    "id": "idempotent-consumer",
+    "query": "idempotent consumer deduplication",
+    "language": "go",
+    "expected": [
+      "org/patterns/sqs-consumer.md",
+      "teams/payments/standards/payment-idempotency.md"
+    ],
+    "notes": "Multiple relevant docs across scopes; stemming connects idempotent/idempotency."
+  },
+  {
+    "id": "webhook-signature",
+    "query": "verify refund webhook signature",
+    "language": "go",
+    "expected": ["org/patterns/refund-webhook.md"]
+  },
+  {
+    "id": "checkout-steps",
+    "query": "checkout cart payment intent steps",
+    "language": "go",
+    "expected": ["projects/acme/api/flows/checkout.md"]
+  }
+]

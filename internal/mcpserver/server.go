@@ -347,7 +347,7 @@ func registerContextTools(s *mcp.Server, p *provider) {
 	}
 	addTool(s, p, &mcp.Tool{
 		Name:        "docs_get_guidance",
-		Description: "Entry point for coding tasks. Returns ranked patterns, ADRs and standards with validated reference implementation paths, symbols, lines and signatures when available.",
+		Description: "Entry point for coding tasks. Returns ranked patterns, ADRs, standards and relevant docs (flows, runbooks, architecture) with validated reference implementation paths, symbols, lines and signatures when available.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in guidIn) (*mcp.CallToolResult, any, error) {
 		sess, err := p.session(ctx, req, in.Project)
 		if err != nil {
@@ -418,7 +418,7 @@ func registerContextTools(s *mcp.Server, p *provider) {
 	}
 	addTool(s, p, &mcp.Tool{
 		Name:        "docs_search",
-		Description: "Search with BM25 ranking, field weighting and snippets. Includes the active changeset overlay.",
+		Description: "Search with section-level BM25 ranking, metadata signals and snippets. Includes the active changeset overlay.",
 	}, func(ctx context.Context, req *mcp.CallToolRequest, in searchIn) (*mcp.CallToolResult, any, error) {
 		sess, err := p.session(ctx, req, in.Project)
 		if err != nil {

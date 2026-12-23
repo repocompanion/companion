@@ -139,22 +139,22 @@ On Windows, tell the user to add `%USERPROFILE%\bin` to their user `PATH`
 through Environment Variables if it is missing. Do not run `setx` with a copied
 `PATH` because it can truncate long values.
 
-### Option C: Go install (Go 1.27.3 or newer)
+### Option C: Go install (Go 1.27.5 or newer)
 
 ```sh
-go version    # must be go1.27.3 or newer
+go version    # must be go1.27.5 or newer
 go install github.com/repocompanion/companion/cmd/companion@latest
 ```
 
 The binary is written to `$(go env GOBIN)` or, when that is empty, to
 `$(go env GOPATH)/bin`. Add that directory to `PATH` if it is not already
-there. If the installed Go is older than 1.27.3, do not upgrade Go as a side
+there. If the installed Go is older than 1.27.5, do not upgrade Go as a side
 effect; use the prebuilt binary and report why.
 
 ### Option D: Build from a Companion checkout
 
 When the working directory is a clone of the Companion repository and the Go
-version is 1.27.3 or newer:
+version is 1.27.5 or newer:
 
 ```sh
 make build      # writes ./companion

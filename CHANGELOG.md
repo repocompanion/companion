@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Security
+
+- Raise the minimum Go version to 1.27.5 and rebuild release artifacts with Go
+  1.27.5, addressing five Go standard-library vulnerabilities present in Go
+  1.27.3 (`CVE-2026-97044`, `CVE-2026-97048`, `CVE-2026-97049`,
+  `CVE-2026-97050`, and `CVE-2026-97053`).
+
 ### Added
 
 - Add `docs/SETUP.md`, a workflow setup guide covering a developer workstation

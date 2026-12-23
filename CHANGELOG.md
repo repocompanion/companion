@@ -7,6 +7,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Add `docs/SETUP.md`, a workflow setup guide covering a developer workstation
+  with coding agents and an AI factory integration: store prerequisites, worker
+  images, authentication and least privilege, read-only `--store` workers,
+  changeset policy, isolation, health checks, and current limits.
+
 ## [0.3.0] - 2026-12-23
 
 ### Security

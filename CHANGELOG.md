@@ -13,6 +13,10 @@ All notable changes to this project are documented here. The format follows
   1.27.5, addressing five Go standard-library vulnerabilities present in Go
   1.27.3 (`CVE-2026-97044`, `CVE-2026-97048`, `CVE-2026-97049`,
   `CVE-2026-97050`, and `CVE-2026-97053`).
+- Add a Trivy workflow that scans the repository and the compiled Linux
+  Companion binary for HIGH and CRITICAL vulnerabilities with available fixes,
+  fails on findings, and uploads SARIF results to GitHub code scanning on tag
+  pushes, a weekly schedule, and manual dispatch.
 
 ### Added
 

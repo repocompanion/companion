@@ -60,10 +60,31 @@ func TestRedactRemoteHidesCredentials(t *testing.T) {
 		"https://github.com/acme/api.git":                                               "https://github.com/acme/api.git",
 		"git@github.com:acme/api.git":                                                   "git@github.com:acme/api.git",
 		"failed to clone https://user:secret@example.com/store.git":                     "failed to clone https://***@example.com/store.git",
+		"https://user:p@ss@github.com/acme/api.git":                                     "https://***@github.com/acme/api.git",
+		"user:secret@github.com:acme/api.git":                                           "***@github.com:acme/api.git",
+		"https:/user:secret@github.com/acme/api.git":                                    "https:/***@github.com/acme/api.git",
+		"failed to clone user:secret@host:store.git":                                    "failed to clone ***@host:store.git",
+		`C:\Users\ana@example.com\store`:                                                `C:\Users\ana@example.com\store`,
+		"https://example.com?email=ana@example.com":                                     "https://example.com?email=ana@example.com",
 	}
 	for in, want := range cases {
 		if got := RedactRemote(in); got != want {
 			t.Errorf("RedactRemote(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestSplitRemoteRejectsInvalidHosts(t *testing.T) {
+	cases := []string{
+		"git@bad host:acme/api.git",
+		"git@github.com@evil.com:acme/api.git",
+		"-oProxyCommand=bad:acme/api.git",
+		".:acme/api.git",
+		"git@github.com\n:acme/api.git",
+	}
+	for _, in := range cases {
+		if host, owner, repo, err := SplitRemote(in); err == nil {
+			t.Errorf("SplitRemote(%q) accepted invalid host %q (%q/%q)", in, host, owner, repo)
 		}
 	}
 }

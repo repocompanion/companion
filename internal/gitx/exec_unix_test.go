@@ -48,6 +48,13 @@ func waitForProcessExit(t *testing.T, pid int) {
 		if errors.Is(err, syscall.ESRCH) {
 			return
 		}
+		// In containers where PID 1 does not reap orphaned processes, the
+		// killed child remains as a zombie. Treat a zombie as exited.
+		if b, rerr := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat"); rerr == nil {
+			if i := strings.LastIndex(string(b), ")"); i >= 0 && i+2 < len(b) && b[i+2] == 'Z' {
+				return
+			}
+		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	t.Fatalf("child process %d is still running after cancellation", pid)

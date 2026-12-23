@@ -29,6 +29,9 @@ var (
 	ErrFrozen          = errors.New("changeset is ready for review and frozen; run `companion change reopen` first")
 	ErrBaseRevRequired = errors.New("base_rev is required when modifying an existing file")
 	ErrNoChangeset     = errors.New("no active changeset")
+	// ErrNotFound marks a document that is absent from both the active
+	// changeset and the main mirror.
+	ErrNotFound = errors.New("not found")
 )
 
 type PendingError struct {
@@ -400,7 +403,7 @@ func (m *Manager) ReadFileState(ctx context.Context, area, rel string) (content,
 	if b, rerr := m.Store.Read(clean); rerr == nil {
 		return string(b), "main", DocStateMain, nil
 	}
-	return "", source, state, fmt.Errorf("%s not found", clean)
+	return "", source, state, fmt.Errorf("%s %w", clean, ErrNotFound)
 }
 
 // LoadRegistry reads the org registry from the active changeset worktree when

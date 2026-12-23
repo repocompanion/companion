@@ -369,6 +369,28 @@ Changes: `docs_change_start`, `docs_change_join`, `docs_write`, `docs_patch`,
 user configuration cannot be changed through MCP. There is no merge, abandon, or
 cleanup tool: a human merges the PR.
 
+### Protocol compatibility
+
+The stdio server negotiates MCP protocol `2024-11-05`, `2025-03-26`,
+`2025-06-18`, and `2025-11-25` on the client's own version. Clients that speak
+only the newer `2026-07-28` stateless handshake fall back to the `2025-11-25`
+initialize handshake, so existing clients keep working while MCP roots remain
+available.
+
+Roots are optional. When a client advertises the `roots` capability, companion
+asks for its roots with a three-second timeout; when roots are not advertised,
+unavailable, or the request times out, the server resolves context from the
+process working directory. An explicit `project` argument or configuration
+still takes precedence for project identity.
+
+Tool inputs use strict JSON schemas: unknown arguments and wrong types are
+rejected with a tool error, while unknown tools, unknown prompts, bad list
+cursors, and missing or invalid resources return JSON-RPC `invalid params`
+(`-32602`). Tools advertise read-only, destructive, idempotent, and open-world
+annotations. Resources are exposed as two URI templates,
+`companion://docs/{+path}` and `companion://templates/{kind}`; clients that do
+not implement resource templates can use the tools and prompts directly.
+
 ## Safety model
 
 - `main` is read-only locally and protected on GitHub.
@@ -390,8 +412,11 @@ cleanup tool: a human merges the PR.
 - **GitHub only** for the PR workflow; GitLab is not implemented.
 - **One central store**; project docs are not stored in service repositories.
 - **No web UI, live co-editing, semantic/vector search, or background daemon.**
-- **MCP roots** are supported on protocol `2025-11-25`. Newer clients that do not
-  provide roots fall back to the process working directory.
+- **MCP protocol** support covers legacy versions `2024-11-05` through
+  `2025-11-25`. The `2026-07-28` stateless protocol is not advertised yet
+  because it replaces server-initiated roots requests; newer clients negotiate
+  `2025-11-25`. Clients without roots, or whose roots request times out, fall
+  back to the process working directory.
 - **Agents can never merge.** Branch protection remains the source of truth.
 - **Code references** are strongest for Go. Non-Go symbols use optional
   Universal Ctags; without it they are reported as unverified. Cross-repo symbol

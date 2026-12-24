@@ -103,6 +103,10 @@ avoids another always-on service. The trade-off is explicit sync (`change sync`,
 `change submit`) rather than background behavior. See the
 [roadmap](../ROADMAP.md) for what is intentionally out of scope.
 
+## How do I run the local checks?
+
+`make verify` is the local formatting, vet, test, and build gate.
+
 ## How do I get help?
 
 Start with [SUPPORT.md](../SUPPORT.md), then use GitHub Discussions or the issue

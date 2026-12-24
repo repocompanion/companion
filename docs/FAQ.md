@@ -109,4 +109,4 @@ Start with [SUPPORT.md](../SUPPORT.md), then use GitHub Discussions or the issue
 templates. Report security problems privately through
 [SECURITY.md](../SECURITY.md).
 
-`make verify` is the local formatting, vet, test, and build gate.
+`make verify` is the local gate that checks formatting, runs `go vet` and the tests, and builds the project.

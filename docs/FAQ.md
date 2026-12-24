@@ -108,3 +108,5 @@ avoids another always-on service. The trade-off is explicit sync (`change sync`,
 Start with [SUPPORT.md](../SUPPORT.md), then use GitHub Discussions or the issue
 templates. Report security problems privately through
 [SECURITY.md](../SECURITY.md).
+
+`make verify` is the local formatting, vet, test, and build gate.

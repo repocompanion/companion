@@ -106,5 +106,6 @@ avoids another always-on service. The trade-off is explicit sync (`change sync`,
 ## How do I get help?
 
 Start with [SUPPORT.md](../SUPPORT.md), then use GitHub Discussions or the issue
-templates. Report security problems privately through
+templates. For local checks, `make verify` is the formatting, vet, test, and
+build gate. Report security problems privately through
 [SECURITY.md](../SECURITY.md).

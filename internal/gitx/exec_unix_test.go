@@ -40,12 +40,26 @@ func waitForPID(t *testing.T, path string) int {
 	return 0
 }
 
+func processGone(pid int) bool {
+	if err := syscall.Kill(pid, 0); errors.Is(err, syscall.ESRCH) {
+		return true
+	}
+	// A container without a reaping PID 1 can leave a killed child as a
+	// zombie: kill(pid, 0) still succeeds, but the process no longer runs.
+	data, err := os.ReadFile("/proc/" + strconv.Itoa(pid) + "/stat")
+	if err != nil {
+		return false
+	}
+	stat := string(data)
+	index := strings.LastIndex(stat, ") ")
+	return index >= 0 && index+2 < len(stat) && stat[index+2] == 'Z'
+}
+
 func waitForProcessExit(t *testing.T, pid int) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		err := syscall.Kill(pid, 0)
-		if errors.Is(err, syscall.ESRCH) {
+		if processGone(pid) {
 			return
 		}
 		time.Sleep(20 * time.Millisecond)
